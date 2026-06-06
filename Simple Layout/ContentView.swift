@@ -5,17 +5,655 @@
 //  Created by George Babichev on 6/6/26.
 //
 
+import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ContentView: View {
+    @State private var images: [ImageFile] = []
+    @State private var selectedGrid: GridPreset = .twoByTwo
+    @State private var customColumns = 2
+    @State private var customRows = 2
+    @State private var selectedPageSize: PageSizePreset = .letter
+    @State private var orientation: PageOrientation = .portrait
+    @State private var customPageWidth = 8.5
+    @State private var customPageHeight = 11.0
+    @State private var headerText = ""
+    @State private var exportMessage: String?
+    @State private var alert: AppAlert?
+    @State private var isExporting = false
+
+    private var gridDimensions: GridDimensions {
+        selectedGrid.dimensions(customColumns: customColumns, customRows: customRows)
+    }
+
+    private var pageCount: Int {
+        guard gridDimensions.capacity > 0, !images.isEmpty else { return 0 }
+        return Int(ceil(Double(images.count) / Double(gridDimensions.capacity)))
+    }
+
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
+        NavigationSplitView {
+            imageSidebar
+                .navigationSplitViewColumnWidth(min: 300, ideal: 360, max: 440)
+        } detail: {
+            settingsView
         }
-        .padding()
+        .frame(minWidth: 960, minHeight: 620)
+        .alert(item: $alert) { alert in
+            Alert(
+                title: Text(alert.title),
+                message: Text(alert.message),
+                dismissButton: .default(Text("OK"))
+            )
+        }
+    }
+
+    private var imageSidebar: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Images")
+                    .font(.title3)
+                    .fontWeight(.semibold)
+
+                Spacer()
+
+                Button {
+                    addImages()
+                } label: {
+                    Label("Add", systemImage: "plus")
+                }
+                .keyboardShortcut("o", modifiers: [.command])
+            }
+            .padding([.horizontal, .top], 20)
+            .padding(.bottom, 12)
+
+            if images.isEmpty {
+                ContentUnavailableView(
+                    "No Images",
+                    systemImage: "photo.on.rectangle.angled"
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                List {
+                    ForEach(Array(images.enumerated()), id: \.element.id) { index, image in
+                        ImageRow(
+                            image: image,
+                            index: index,
+                            canMoveUp: index > 0,
+                            canMoveDown: index < images.count - 1,
+                            moveUp: { moveImage(from: index, to: index - 1) },
+                            moveDown: { moveImage(from: index, to: index + 1) },
+                            remove: { removeImage(at: index) }
+                        )
+                    }
+                }
+                .listStyle(.inset)
+            }
+
+            Divider()
+
+            HStack {
+                Text("\(images.count) selected")
+                    .foregroundStyle(.secondary)
+
+                Spacer()
+
+                Button("Clear") {
+                    images.removeAll()
+                    exportMessage = nil
+                }
+                .disabled(images.isEmpty)
+            }
+            .padding(20)
+        }
+    }
+
+    private var settingsView: some View {
+        VStack(spacing: 0) {
+            headerBar
+
+            Divider()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    LayoutPreview(
+                        dimensions: gridDimensions,
+                        pageSize: currentPageSize,
+                        orientation: orientation,
+                        imageCount: images.count,
+                        headerText: headerText
+                    )
+
+                    settingsForm
+
+                    exportSummary
+                }
+                .padding(28)
+                .frame(maxWidth: 760, alignment: .leading)
+            }
+        }
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private var headerBar: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Simple Layout")
+                    .font(.title2)
+                    .fontWeight(.semibold)
+
+                Text("\(gridDimensions.columns)x\(gridDimensions.rows), \(gridDimensions.capacity) images per page")
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            Button {
+                exportPDF()
+            } label: {
+                Label(isExporting ? "Exporting" : "Export PDF", systemImage: "square.and.arrow.down")
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .disabled(images.isEmpty || isExporting)
+            .keyboardShortcut("s", modifiers: [.command])
+        }
+        .padding(.horizontal, 28)
+        .padding(.vertical, 18)
+        .background(.bar)
+    }
+
+    private var settingsForm: some View {
+        Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 16) {
+            GridRow {
+                Text("Layout")
+                    .foregroundStyle(.secondary)
+
+                Picker("Layout", selection: $selectedGrid) {
+                    ForEach(GridPreset.allCases) { preset in
+                        Text(preset.label).tag(preset)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: 360)
+            }
+
+            if selectedGrid == .custom {
+                GridRow {
+                    Text("Columns")
+                        .foregroundStyle(.secondary)
+
+                    Stepper(value: $customColumns, in: 1...12) {
+                        Text("\(customColumns)")
+                            .monospacedDigit()
+                    }
+                    .frame(width: 180, alignment: .leading)
+                }
+
+                GridRow {
+                    Text("Rows")
+                        .foregroundStyle(.secondary)
+
+                    Stepper(value: $customRows, in: 1...12) {
+                        Text("\(customRows)")
+                            .monospacedDigit()
+                    }
+                    .frame(width: 180, alignment: .leading)
+                }
+            }
+
+            GridRow {
+                Text("Page")
+                    .foregroundStyle(.secondary)
+
+                Picker("Page", selection: $selectedPageSize) {
+                    ForEach(PageSizePreset.allCases) { preset in
+                        Text(preset.label).tag(preset)
+                    }
+                }
+                .frame(width: 280)
+            }
+
+            if selectedPageSize == .custom {
+                GridRow {
+                    Text("Width")
+                        .foregroundStyle(.secondary)
+
+                    MeasurementField(value: $customPageWidth, suffix: "in")
+                }
+
+                GridRow {
+                    Text("Height")
+                        .foregroundStyle(.secondary)
+
+                    MeasurementField(value: $customPageHeight, suffix: "in")
+                }
+            }
+
+            GridRow {
+                Text("Orientation")
+                    .foregroundStyle(.secondary)
+
+                Picker("Orientation", selection: $orientation) {
+                    ForEach(PageOrientation.allCases) { orientation in
+                        Text(orientation.label).tag(orientation)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 220)
+            }
+
+            GridRow {
+                Text("Header")
+                    .foregroundStyle(.secondary)
+
+                TextField("Optional", text: $headerText)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 420)
+            }
+        }
+    }
+
+    private var exportSummary: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 18) {
+                SummaryMetric(title: "Images", value: "\(images.count)")
+                SummaryMetric(title: "Per Page", value: "\(gridDimensions.capacity)")
+                SummaryMetric(title: "Pages", value: "\(pageCount)")
+            }
+
+            if let exportMessage {
+                Label(exportMessage, systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+            }
+        }
+    }
+
+    private var currentPageSize: CGSize {
+        let baseSize = selectedPageSize.size(width: customPageWidth, height: customPageHeight)
+        return orientation.apply(to: baseSize)
+    }
+
+    private func addImages() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.prompt = "Add"
+
+        guard panel.runModal() == .OK else { return }
+
+        let newImages = panel.urls.map(ImageFile.init(url:))
+        let existingURLs = Set(images.map(\.url))
+        images.append(contentsOf: newImages.filter { !existingURLs.contains($0.url) })
+        exportMessage = nil
+    }
+
+    private func moveImage(from source: Int, to destination: Int) {
+        guard images.indices.contains(source), images.indices.contains(destination) else { return }
+        let image = images.remove(at: source)
+        images.insert(image, at: destination)
+        exportMessage = nil
+    }
+
+    private func removeImage(at index: Int) {
+        guard images.indices.contains(index) else { return }
+        images.remove(at: index)
+        exportMessage = nil
+    }
+
+    private func exportPDF() {
+        guard !images.isEmpty else { return }
+
+        let savePanel = NSSavePanel()
+        savePanel.allowedContentTypes = [.pdf]
+        savePanel.canCreateDirectories = true
+        savePanel.isExtensionHidden = false
+        savePanel.nameFieldStringValue = "Simple Layout.pdf"
+
+        guard savePanel.runModal() == .OK, let outputURL = savePanel.url else { return }
+
+        let settings = PDFExportSettings(
+            columns: gridDimensions.columns,
+            rows: gridDimensions.rows,
+            pageSize: currentPageSize,
+            headerText: headerText
+        )
+
+        isExporting = true
+        defer { isExporting = false }
+
+        do {
+            try PDFLayoutGenerator.export(
+                imageURLs: images.map(\.url),
+                settings: settings,
+                outputURL: outputURL
+            )
+            exportMessage = "Saved \(outputURL.lastPathComponent)"
+        } catch {
+            alert = AppAlert(
+                title: "Export Failed",
+                message: error.localizedDescription
+            )
+        }
+    }
+}
+
+private struct ImageRow: View {
+    let image: ImageFile
+    let index: Int
+    let canMoveUp: Bool
+    let canMoveDown: Bool
+    let moveUp: () -> Void
+    let moveDown: () -> Void
+    let remove: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ThumbnailView(url: image.url)
+                .frame(width: 44, height: 44)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(image.url.deletingPathExtension().lastPathComponent)
+                    .lineLimit(1)
+
+                Text("#\(index + 1)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            HStack(spacing: 4) {
+                Button(action: moveUp) {
+                    Image(systemName: "chevron.up")
+                }
+                .disabled(!canMoveUp)
+                .help("Move up")
+
+                Button(action: moveDown) {
+                    Image(systemName: "chevron.down")
+                }
+                .disabled(!canMoveDown)
+                .help("Move down")
+
+                Button(action: remove) {
+                    Image(systemName: "trash")
+                }
+                .help("Remove")
+            }
+            .buttonStyle(.borderless)
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+private struct ThumbnailView: View {
+    let url: URL
+
+    var body: some View {
+        Group {
+            if let image = loadImage() {
+                Image(nsImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                ZStack {
+                    Color(nsColor: .quaternaryLabelColor)
+                    Image(systemName: "photo")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func loadImage() -> NSImage? {
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer {
+            if accessed {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        return NSImage(contentsOf: url)
+    }
+}
+
+private struct LayoutPreview: View {
+    let dimensions: GridDimensions
+    let pageSize: CGSize
+    let orientation: PageOrientation
+    let imageCount: Int
+    let headerText: String
+
+    private var previewAspectRatio: CGFloat {
+        guard pageSize.height > 0 else { return 8.5 / 11.0 }
+        return pageSize.width / pageSize.height
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 28) {
+            ZStack(alignment: .top) {
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(Color.white)
+                    .shadow(color: .black.opacity(0.12), radius: 14, y: 6)
+
+                VStack(spacing: 10) {
+                    if !headerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Text(headerText)
+                            .font(.headline)
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity)
+
+                        Divider()
+                    }
+
+                    LazyVGrid(
+                        columns: Array(
+                            repeating: GridItem(.flexible(), spacing: 6),
+                            count: dimensions.columns
+                        ),
+                        spacing: 6
+                    ) {
+                        ForEach(0..<dimensions.capacity, id: \.self) { index in
+                            RoundedRectangle(cornerRadius: 4)
+                                .fill(index < min(imageCount, dimensions.capacity) ? Color.accentColor.opacity(0.22) : Color(nsColor: .controlBackgroundColor))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .stroke(Color.black.opacity(0.08))
+                                }
+                                .aspectRatio(1, contentMode: .fit)
+                        }
+                    }
+                }
+                .padding(18)
+            }
+            .aspectRatio(previewAspectRatio, contentMode: .fit)
+            .frame(width: orientation == .portrait ? 250 : 320)
+
+            VStack(alignment: .leading, spacing: 12) {
+                SummaryMetric(title: "Sheet", value: pageSizeDescription)
+                SummaryMetric(title: "Grid", value: "\(dimensions.columns)x\(dimensions.rows)")
+                SummaryMetric(title: "Slots", value: "\(dimensions.capacity)")
+            }
+            .frame(minWidth: 160, alignment: .leading)
+        }
+    }
+
+    private var pageSizeDescription: String {
+        let width = pageSize.width / 72
+        let height = pageSize.height / 72
+        return "\(formattedInches(width)) x \(formattedInches(height)) in"
+    }
+
+    private func formattedInches(_ value: CGFloat) -> String {
+        var text = String(format: "%.2f", Double(value))
+        while text.last == "0" {
+            text.removeLast()
+        }
+        if text.last == "." {
+            text.removeLast()
+        }
+        return text
+    }
+}
+
+private struct MeasurementField: View {
+    @Binding var value: Double
+    let suffix: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            TextField("", value: $value, format: .number.precision(.fractionLength(0...2)))
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 84)
+
+            Text(suffix)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct SummaryMetric: View {
+    let title: String
+    let value: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .textCase(.uppercase)
+
+            Text(value)
+                .font(.title3)
+                .fontWeight(.semibold)
+                .monospacedDigit()
+        }
+        .frame(minWidth: 92, alignment: .leading)
+    }
+}
+
+private struct AppAlert: Identifiable {
+    let id = UUID()
+    let title: String
+    let message: String
+}
+
+struct ImageFile: Identifiable, Hashable {
+    let id = UUID()
+    let url: URL
+}
+
+enum GridPreset: String, CaseIterable, Identifiable {
+    case twoByTwo
+    case fourByFour
+    case custom
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .twoByTwo: "2x2"
+        case .fourByFour: "4x4"
+        case .custom: "Custom"
+        }
+    }
+
+    func dimensions(customColumns: Int, customRows: Int) -> GridDimensions {
+        switch self {
+        case .twoByTwo:
+            GridDimensions(columns: 2, rows: 2)
+        case .fourByFour:
+            GridDimensions(columns: 4, rows: 4)
+        case .custom:
+            GridDimensions(
+                columns: max(1, customColumns),
+                rows: max(1, customRows)
+            )
+        }
+    }
+}
+
+struct GridDimensions: Equatable {
+    let columns: Int
+    let rows: Int
+
+    var capacity: Int {
+        columns * rows
+    }
+}
+
+enum PageOrientation: String, CaseIterable, Identifiable {
+    case portrait
+    case landscape
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .portrait: "Portrait"
+        case .landscape: "Landscape"
+        }
+    }
+
+    func apply(to size: CGSize) -> CGSize {
+        switch self {
+        case .portrait:
+            CGSize(width: min(size.width, size.height), height: max(size.width, size.height))
+        case .landscape:
+            CGSize(width: max(size.width, size.height), height: min(size.width, size.height))
+        }
+    }
+}
+
+enum PageSizePreset: String, CaseIterable, Identifiable {
+    case letter
+    case legal
+    case tabloid
+    case a4
+    case a5
+    case custom
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .letter: "Letter 8.5 x 11"
+        case .legal: "Legal 8.5 x 14"
+        case .tabloid: "Tabloid 11 x 17"
+        case .a4: "A4 8.27 x 11.69"
+        case .a5: "A5 5.83 x 8.27"
+        case .custom: "Custom"
+        }
+    }
+
+    func size(width: Double, height: Double) -> CGSize {
+        let inches: CGSize
+        switch self {
+        case .letter:
+            inches = CGSize(width: 8.5, height: 11)
+        case .legal:
+            inches = CGSize(width: 8.5, height: 14)
+        case .tabloid:
+            inches = CGSize(width: 11, height: 17)
+        case .a4:
+            inches = CGSize(width: 8.27, height: 11.69)
+        case .a5:
+            inches = CGSize(width: 5.83, height: 8.27)
+        case .custom:
+            inches = CGSize(
+                width: max(1, width),
+                height: max(1, height)
+            )
+        }
+
+        return CGSize(width: inches.width * 72, height: inches.height * 72)
     }
 }
 

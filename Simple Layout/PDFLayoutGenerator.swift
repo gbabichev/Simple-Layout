@@ -1,0 +1,252 @@
+//
+//  PDFLayoutGenerator.swift
+//  Simple Layout
+//
+//  Created by George Babichev on 6/6/26.
+//
+
+import AppKit
+import CoreGraphics
+import Foundation
+
+struct PDFExportSettings {
+    let columns: Int
+    let rows: Int
+    let pageSize: CGSize
+    let headerText: String
+
+    let margin: CGFloat = 36
+    let cellSpacing: CGFloat = 12
+    let headerHeight: CGFloat = 40
+    let headerSpacing: CGFloat = 16
+
+    var capacity: Int {
+        columns * rows
+    }
+}
+
+enum PDFLayoutGenerator {
+    static func export(
+        imageURLs: [URL],
+        settings: PDFExportSettings,
+        outputURL: URL
+    ) throws {
+        guard !imageURLs.isEmpty else {
+            throw PDFLayoutError.noImages
+        }
+
+        guard settings.columns > 0, settings.rows > 0, settings.capacity > 0 else {
+            throw PDFLayoutError.invalidGrid
+        }
+
+        guard settings.pageSize.width > 0, settings.pageSize.height > 0 else {
+            throw PDFLayoutError.invalidPageSize
+        }
+
+        let outputAccess = outputURL.startAccessingSecurityScopedResource()
+        var mediaBox = CGRect(origin: .zero, size: settings.pageSize)
+        guard let context = CGContext(outputURL as CFURL, mediaBox: &mediaBox, nil) else {
+            if outputAccess {
+                outputURL.stopAccessingSecurityScopedResource()
+            }
+            throw PDFLayoutError.couldNotCreatePDF
+        }
+
+        defer {
+            if outputAccess {
+                outputURL.stopAccessingSecurityScopedResource()
+            }
+            context.closePDF()
+        }
+
+        for pageImageURLs in imageURLs.chunked(into: settings.capacity) {
+            context.beginPDFPage(nil)
+            drawPageBackground(in: context, pageRect: mediaBox)
+            try drawPage(
+                imageURLs: pageImageURLs,
+                settings: settings,
+                context: context,
+                pageRect: mediaBox
+            )
+            context.endPDFPage()
+        }
+    }
+
+    private static func drawPage(
+        imageURLs: [URL],
+        settings: PDFExportSettings,
+        context: CGContext,
+        pageRect: CGRect
+    ) throws {
+        let graphicsContext = NSGraphicsContext(cgContext: context, flipped: false)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = graphicsContext
+        defer { NSGraphicsContext.restoreGraphicsState() }
+
+        let header = settings.headerText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let contentWidth = pageRect.width - settings.margin * 2
+        let topLimit = pageRect.maxY - settings.margin
+        var gridTop = topLimit
+
+        if !header.isEmpty {
+            let headerRect = CGRect(
+                x: settings.margin,
+                y: topLimit - settings.headerHeight,
+                width: contentWidth,
+                height: settings.headerHeight
+            )
+            drawHeader(header, in: headerRect)
+            drawHeaderRule(under: headerRect, pageRect: pageRect, margin: settings.margin)
+            gridTop = headerRect.minY - settings.headerSpacing
+        }
+
+        let gridRect = CGRect(
+            x: settings.margin,
+            y: settings.margin,
+            width: contentWidth,
+            height: gridTop - settings.margin
+        )
+
+        guard gridRect.width > 0, gridRect.height > 0 else {
+            throw PDFLayoutError.pageTooSmall
+        }
+
+        let totalHorizontalSpacing = CGFloat(settings.columns - 1) * settings.cellSpacing
+        let totalVerticalSpacing = CGFloat(settings.rows - 1) * settings.cellSpacing
+        let cellWidth = (gridRect.width - totalHorizontalSpacing) / CGFloat(settings.columns)
+        let cellHeight = (gridRect.height - totalVerticalSpacing) / CGFloat(settings.rows)
+
+        guard cellWidth > 0, cellHeight > 0 else {
+            throw PDFLayoutError.pageTooSmall
+        }
+
+        for (index, imageURL) in imageURLs.enumerated() {
+            let column = index % settings.columns
+            let row = index / settings.columns
+            let cellRect = CGRect(
+                x: gridRect.minX + CGFloat(column) * (cellWidth + settings.cellSpacing),
+                y: gridRect.maxY - CGFloat(row + 1) * cellHeight - CGFloat(row) * settings.cellSpacing,
+                width: cellWidth,
+                height: cellHeight
+            )
+
+            try drawImage(at: imageURL, in: cellRect)
+        }
+    }
+
+    private static func drawPageBackground(in context: CGContext, pageRect: CGRect) {
+        context.setFillColor(NSColor.white.cgColor)
+        context.fill(pageRect)
+    }
+
+    private static func drawHeader(_ header: String, in rect: CGRect) {
+        let paragraphStyle = NSMutableParagraphStyle()
+        paragraphStyle.alignment = .center
+        paragraphStyle.lineBreakMode = .byTruncatingTail
+
+        let attributedHeader = NSAttributedString(
+            string: header,
+            attributes: [
+                .font: NSFont.systemFont(ofSize: 18, weight: .semibold),
+                .foregroundColor: NSColor.labelColor,
+                .paragraphStyle: paragraphStyle
+            ]
+        )
+
+        let textBounds = attributedHeader.boundingRect(
+            with: CGSize(width: rect.width, height: rect.height),
+            options: [.usesLineFragmentOrigin, .usesFontLeading]
+        )
+        let drawRect = CGRect(
+            x: rect.minX,
+            y: rect.midY - ceil(textBounds.height) / 2,
+            width: rect.width,
+            height: ceil(textBounds.height) + 2
+        )
+
+        attributedHeader.draw(with: drawRect, options: [.usesLineFragmentOrigin, .usesFontLeading])
+    }
+
+    private static func drawHeaderRule(under rect: CGRect, pageRect: CGRect, margin: CGFloat) {
+        NSColor.separatorColor.setStroke()
+        let rule = NSBezierPath()
+        rule.lineWidth = 0.5
+        rule.move(to: CGPoint(x: margin, y: rect.minY - 8))
+        rule.line(to: CGPoint(x: pageRect.maxX - margin, y: rect.minY - 8))
+        rule.stroke()
+    }
+
+    private static func drawImage(at imageURL: URL, in cellRect: CGRect) throws {
+        let accessed = imageURL.startAccessingSecurityScopedResource()
+        defer {
+            if accessed {
+                imageURL.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        guard let image = NSImage(contentsOf: imageURL), image.size.width > 0, image.size.height > 0 else {
+            throw PDFLayoutError.couldNotLoadImage(imageURL.lastPathComponent)
+        }
+
+        let drawRect = aspectFitRect(for: image.size, in: cellRect)
+        image.draw(
+            in: drawRect,
+            from: .zero,
+            operation: .sourceOver,
+            fraction: 1.0,
+            respectFlipped: false,
+            hints: [.interpolation: NSImageInterpolation.high]
+        )
+    }
+
+    private static func aspectFitRect(for imageSize: CGSize, in container: CGRect) -> CGRect {
+        let scale = min(container.width / imageSize.width, container.height / imageSize.height)
+        let drawSize = CGSize(
+            width: imageSize.width * scale,
+            height: imageSize.height * scale
+        )
+
+        return CGRect(
+            x: container.midX - drawSize.width / 2,
+            y: container.midY - drawSize.height / 2,
+            width: drawSize.width,
+            height: drawSize.height
+        )
+    }
+}
+
+enum PDFLayoutError: LocalizedError {
+    case noImages
+    case invalidGrid
+    case invalidPageSize
+    case pageTooSmall
+    case couldNotCreatePDF
+    case couldNotLoadImage(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .noImages:
+            "Add at least one image before exporting."
+        case .invalidGrid:
+            "The selected grid is invalid."
+        case .invalidPageSize:
+            "The selected page size is invalid."
+        case .pageTooSmall:
+            "The page is too small for the selected grid."
+        case .couldNotCreatePDF:
+            "The PDF file could not be created."
+        case .couldNotLoadImage(let filename):
+            "The image \"\(filename)\" could not be loaded."
+        }
+    }
+}
+
+private extension Array {
+    func chunked(into size: Int) -> [[Element]] {
+        guard size > 0 else { return [] }
+
+        return stride(from: 0, to: count, by: size).map { startIndex in
+            Array(self[startIndex..<Swift.min(startIndex + size, count)])
+        }
+    }
+}
