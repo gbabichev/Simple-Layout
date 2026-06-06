@@ -13,11 +13,11 @@ struct PDFExportSettings {
     let columns: Int
     let rows: Int
     let pageSize: CGSize
-    let headerText: String
+    let header: HeaderSettings
 
     let margin: CGFloat = 36
     let cellSpacing: CGFloat = 12
-    let headerHeight: CGFloat = 40
+    let minimumHeaderHeight: CGFloat = 40
     let headerSpacing: CGFloat = 16
 
     var capacity: Int {
@@ -83,20 +83,28 @@ enum PDFLayoutGenerator {
         NSGraphicsContext.current = graphicsContext
         defer { NSGraphicsContext.restoreGraphicsState() }
 
-        let header = settings.headerText.trimmingCharacters(in: .whitespacesAndNewlines)
         let contentWidth = pageRect.width - settings.margin * 2
         let topLimit = pageRect.maxY - settings.margin
         var gridTop = topLimit
 
-        if !header.isEmpty {
+        if settings.header.hasText {
+            let attributes = headerAttributes(for: settings.header)
+            let headerHeight = measuredHeaderHeight(
+                for: settings.header.trimmedText,
+                width: contentWidth,
+                minimumHeight: settings.minimumHeaderHeight,
+                attributes: attributes
+            )
             let headerRect = CGRect(
                 x: settings.margin,
-                y: topLimit - settings.headerHeight,
+                y: topLimit - headerHeight,
                 width: contentWidth,
-                height: settings.headerHeight
+                height: headerHeight
             )
-            drawHeader(header, in: headerRect)
-            drawHeaderRule(under: headerRect, pageRect: pageRect, margin: settings.margin)
+            drawHeader(settings.header.trimmedText, in: headerRect, attributes: attributes)
+            if settings.header.showsRule {
+                drawHeaderRule(under: headerRect, pageRect: pageRect, margin: settings.margin)
+            }
             gridTop = headerRect.minY - settings.headerSpacing
         }
 
@@ -139,20 +147,55 @@ enum PDFLayoutGenerator {
         context.fill(pageRect)
     }
 
-    private static func drawHeader(_ header: String, in rect: CGRect) {
+    private static func headerAttributes(for header: HeaderSettings) -> [NSAttributedString.Key: Any] {
         let paragraphStyle = NSMutableParagraphStyle()
-        paragraphStyle.alignment = .center
-        paragraphStyle.lineBreakMode = .byTruncatingTail
+        paragraphStyle.alignment = header.alignment.nsTextAlignment
+        paragraphStyle.lineBreakMode = .byWordWrapping
 
-        let attributedHeader = NSAttributedString(
-            string: header,
-            attributes: [
-                .font: NSFont.systemFont(ofSize: 18, weight: .semibold),
-                .foregroundColor: NSColor.labelColor,
-                .paragraphStyle: paragraphStyle
-            ]
+        return [
+            .font: font(for: header),
+            .foregroundColor: NSColor.labelColor,
+            .paragraphStyle: paragraphStyle
+        ]
+    }
+
+    private static func font(for header: HeaderSettings) -> NSFont {
+        let baseFont = NSFont.systemFont(
+            ofSize: header.clampedFontSize,
+            weight: header.fontWeight.nsFontWeight
         )
 
+        guard
+            let descriptor = baseFont.fontDescriptor.withDesign(header.fontFamily.nsFontDesign),
+            let font = NSFont(descriptor: descriptor, size: header.clampedFontSize)
+        else {
+            return baseFont
+        }
+
+        return font
+    }
+
+    private static func measuredHeaderHeight(
+        for text: String,
+        width: CGFloat,
+        minimumHeight: CGFloat,
+        attributes: [NSAttributedString.Key: Any]
+    ) -> CGFloat {
+        let attributedHeader = NSAttributedString(string: text, attributes: attributes)
+        let textBounds = attributedHeader.boundingRect(
+            with: CGSize(width: width, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading]
+        )
+
+        return max(minimumHeight, ceil(textBounds.height) + 10)
+    }
+
+    private static func drawHeader(
+        _ header: String,
+        in rect: CGRect,
+        attributes: [NSAttributedString.Key: Any]
+    ) {
+        let attributedHeader = NSAttributedString(string: header, attributes: attributes)
         let textBounds = attributedHeader.boundingRect(
             with: CGSize(width: rect.width, height: rect.height),
             options: [.usesLineFragmentOrigin, .usesFontLeading]
@@ -247,6 +290,38 @@ private extension Array {
 
         return stride(from: 0, to: count, by: size).map { startIndex in
             Array(self[startIndex..<Swift.min(startIndex + size, count)])
+        }
+    }
+}
+
+private extension HeaderFontFamily {
+    var nsFontDesign: NSFontDescriptor.SystemDesign {
+        switch self {
+        case .system: .default
+        case .serif: .serif
+        case .rounded: .rounded
+        case .monospaced: .monospaced
+        }
+    }
+}
+
+private extension HeaderFontWeight {
+    var nsFontWeight: NSFont.Weight {
+        switch self {
+        case .regular: .regular
+        case .medium: .medium
+        case .semibold: .semibold
+        case .bold: .bold
+        }
+    }
+}
+
+private extension HeaderAlignment {
+    var nsTextAlignment: NSTextAlignment {
+        switch self {
+        case .leading: .left
+        case .center: .center
+        case .trailing: .right
         }
     }
 }

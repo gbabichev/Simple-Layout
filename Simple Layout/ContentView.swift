@@ -19,6 +19,11 @@ struct ContentView: View {
     @State private var customPageWidth = 8.5
     @State private var customPageHeight = 11.0
     @State private var headerText = ""
+    @State private var headerFontFamily: HeaderFontFamily = .system
+    @State private var headerFontWeight: HeaderFontWeight = .semibold
+    @State private var headerFontSize = 18.0
+    @State private var headerAlignment: HeaderAlignment = .center
+    @State private var showsHeaderRule = true
     @State private var exportMessage: String?
     @State private var alert: AppAlert?
     @State private var isExporting = false
@@ -30,6 +35,17 @@ struct ContentView: View {
     private var pageCount: Int {
         guard gridDimensions.capacity > 0, !images.isEmpty else { return 0 }
         return Int(ceil(Double(images.count) / Double(gridDimensions.capacity)))
+    }
+
+    private var headerSettings: HeaderSettings {
+        HeaderSettings(
+            text: headerText,
+            fontFamily: headerFontFamily,
+            fontWeight: headerFontWeight,
+            fontSize: headerFontSize,
+            alignment: headerAlignment,
+            showsRule: showsHeaderRule
+        )
     }
 
     var body: some View {
@@ -122,7 +138,7 @@ struct ContentView: View {
                         pageSize: currentPageSize,
                         orientation: orientation,
                         imageCount: images.count,
-                        headerText: headerText
+                        header: headerSettings
                     )
 
                     settingsForm
@@ -250,9 +266,71 @@ struct ContentView: View {
                 Text("Header")
                     .foregroundStyle(.secondary)
 
-                TextField("Optional", text: $headerText)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(maxWidth: 420)
+                TextEditor(text: $headerText)
+                    .font(.body)
+                    .frame(width: 420, height: 76)
+                    .padding(4)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 6)
+                            .stroke(Color.secondary.opacity(0.28))
+                    }
+            }
+
+            GridRow {
+                Text("Font")
+                    .foregroundStyle(.secondary)
+
+                HStack(spacing: 10) {
+                    Picker("Family", selection: $headerFontFamily) {
+                        ForEach(HeaderFontFamily.allCases) { family in
+                            Text(family.label).tag(family)
+                        }
+                    }
+                    .frame(width: 180)
+
+                    Picker("Weight", selection: $headerFontWeight) {
+                        ForEach(HeaderFontWeight.allCases) { weight in
+                            Text(weight.label).tag(weight)
+                        }
+                    }
+                    .frame(width: 150)
+                }
+            }
+
+            GridRow {
+                Text("Size")
+                    .foregroundStyle(.secondary)
+
+                HStack(spacing: 12) {
+                    Slider(value: $headerFontSize, in: 8...72, step: 1)
+                        .frame(width: 260)
+
+                    Text("\(Int(headerFontSize)) pt")
+                        .monospacedDigit()
+                        .frame(width: 54, alignment: .trailing)
+                }
+            }
+
+            GridRow {
+                Text("Alignment")
+                    .foregroundStyle(.secondary)
+
+                Picker("Alignment", selection: $headerAlignment) {
+                    ForEach(HeaderAlignment.allCases) { alignment in
+                        Label(alignment.label, systemImage: alignment.systemImage)
+                            .tag(alignment)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 240)
+            }
+
+            GridRow {
+                Text("Rule")
+                    .foregroundStyle(.secondary)
+
+                Toggle("Show line under header", isOn: $showsHeaderRule)
             }
         }
     }
@@ -321,7 +399,7 @@ struct ContentView: View {
             columns: gridDimensions.columns,
             rows: gridDimensions.rows,
             pageSize: currentPageSize,
-            headerText: headerText
+            header: headerSettings
         )
 
         isExporting = true
@@ -429,7 +507,7 @@ private struct LayoutPreview: View {
     let pageSize: CGSize
     let orientation: PageOrientation
     let imageCount: Int
-    let headerText: String
+    let header: HeaderSettings
 
     private var previewAspectRatio: CGFloat {
         guard pageSize.height > 0 else { return 8.5 / 11.0 }
@@ -444,13 +522,21 @@ private struct LayoutPreview: View {
                     .shadow(color: .black.opacity(0.12), radius: 14, y: 6)
 
                 VStack(spacing: 10) {
-                    if !headerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Text(headerText)
-                            .font(.headline)
-                            .lineLimit(1)
-                            .frame(maxWidth: .infinity)
+                    if header.hasText {
+                        Text(header.trimmedText)
+                            .font(.system(
+                                size: header.previewFontSize,
+                                weight: header.fontWeight.swiftUIFontWeight,
+                                design: header.fontFamily.swiftUIFontDesign
+                            ))
+                            .multilineTextAlignment(header.alignment.swiftUITextAlignment)
+                            .lineLimit(4)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: header.alignment.swiftUIFrameAlignment)
 
-                        Divider()
+                        if header.showsRule {
+                            Divider()
+                        }
                     }
 
                     LazyVGrid(
@@ -548,6 +634,125 @@ private struct AppAlert: Identifiable {
 struct ImageFile: Identifiable, Hashable {
     let id = UUID()
     let url: URL
+}
+
+struct HeaderSettings: Equatable {
+    let text: String
+    let fontFamily: HeaderFontFamily
+    let fontWeight: HeaderFontWeight
+    let fontSize: Double
+    let alignment: HeaderAlignment
+    let showsRule: Bool
+
+    var trimmedText: String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var hasText: Bool {
+        !trimmedText.isEmpty
+    }
+
+    var clampedFontSize: CGFloat {
+        CGFloat(min(max(fontSize, 8), 72))
+    }
+
+    var previewFontSize: CGFloat {
+        min(max(clampedFontSize * 0.72, 9), 24)
+    }
+}
+
+enum HeaderFontFamily: String, CaseIterable, Identifiable {
+    case system
+    case serif
+    case rounded
+    case monospaced
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .system: "System"
+        case .serif: "Serif"
+        case .rounded: "Rounded"
+        case .monospaced: "Monospaced"
+        }
+    }
+
+    var swiftUIFontDesign: Font.Design {
+        switch self {
+        case .system: .default
+        case .serif: .serif
+        case .rounded: .rounded
+        case .monospaced: .monospaced
+        }
+    }
+}
+
+enum HeaderFontWeight: String, CaseIterable, Identifiable {
+    case regular
+    case medium
+    case semibold
+    case bold
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .regular: "Regular"
+        case .medium: "Medium"
+        case .semibold: "Semibold"
+        case .bold: "Bold"
+        }
+    }
+
+    var swiftUIFontWeight: Font.Weight {
+        switch self {
+        case .regular: .regular
+        case .medium: .medium
+        case .semibold: .semibold
+        case .bold: .bold
+        }
+    }
+}
+
+enum HeaderAlignment: String, CaseIterable, Identifiable {
+    case leading
+    case center
+    case trailing
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .leading: "Left"
+        case .center: "Center"
+        case .trailing: "Right"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .leading: "text.alignleft"
+        case .center: "text.aligncenter"
+        case .trailing: "text.alignright"
+        }
+    }
+
+    var swiftUITextAlignment: TextAlignment {
+        switch self {
+        case .leading: .leading
+        case .center: .center
+        case .trailing: .trailing
+        }
+    }
+
+    var swiftUIFrameAlignment: Alignment {
+        switch self {
+        case .leading: .leading
+        case .center: .center
+        case .trailing: .trailing
+        }
+    }
 }
 
 enum GridPreset: String, CaseIterable, Identifiable {
