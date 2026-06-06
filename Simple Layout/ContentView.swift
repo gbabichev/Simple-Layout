@@ -19,6 +19,7 @@ struct ContentView: View {
     @State private var customPageWidth = 8.5
     @State private var customPageHeight = 11.0
     @State private var showsPageNumbers = false
+    @State private var pageNumberPlacement: PageNumberPlacement = .bottomTrailing
     @State private var headerText = ""
     @State private var headerFontFamily: HeaderFontFamily = .system
     @State private var headerFontWeight: HeaderFontWeight = .semibold
@@ -37,6 +38,11 @@ struct ContentView: View {
     private var pageCount: Int {
         guard gridDimensions.capacity > 0, !images.isEmpty else { return 0 }
         return Int(ceil(Double(images.count) / Double(gridDimensions.capacity)))
+    }
+
+    private var layoutNavigationSubtitle: String {
+        let imageLabel = gridDimensions.capacity == 1 ? "image" : "images"
+        return "\(gridDimensions.columns)x\(gridDimensions.rows), \(gridDimensions.capacity) \(imageLabel) per page"
     }
 
     private var headerSettings: HeaderSettings {
@@ -70,6 +76,8 @@ struct ContentView: View {
                 .navigationSplitViewColumnWidth(min: 300, ideal: 360, max: 440)
         } detail: {
             settingsView
+                .navigationTitle("Simple Layout")
+                .navigationSubtitle(layoutNavigationSubtitle)
         }
         .frame(minWidth: 1180, minHeight: 640)
         .toolbar {
@@ -150,18 +158,12 @@ struct ContentView: View {
     }
 
     private var settingsView: some View {
-        VStack(spacing: 0) {
-            headerBar
+        HStack(spacing: 0) {
+            previewColumn
 
             Divider()
 
-            HStack(spacing: 0) {
-                previewColumn
-
-                Divider()
-
-                inspectorColumn
-            }
+            inspectorColumn
         }
         .background(Color(nsColor: .windowBackgroundColor))
     }
@@ -176,6 +178,7 @@ struct ContentView: View {
                     imageURLs: previewPageImages.map(\.url),
                     pageNumber: activePreviewPageIndex + 1,
                     showsPageNumber: showsPageNumbers,
+                    pageNumberPlacement: pageNumberPlacement,
                     header: headerSettings
                 )
 
@@ -197,15 +200,15 @@ struct ContentView: View {
     private var inspectorColumn: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                ToolSection("Layout") {
+                ToolSection("Layout", systemImage: "square.grid.2x2") {
                     layoutControls
                 }
 
-                ToolSection("Page") {
+                ToolSection("Page", systemImage: "doc") {
                     pageControls
                 }
 
-                ToolSection("Header") {
+                ToolSection("Header", systemImage: "textformat") {
                     headerControls
                 }
             }
@@ -215,45 +218,31 @@ struct ContentView: View {
         .frame(minWidth: 500, idealWidth: 520)
     }
 
-    private var headerBar: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Simple Layout")
-                    .font(.title2)
-                    .fontWeight(.semibold)
-
-                Text("\(gridDimensions.columns)x\(gridDimensions.rows), \(gridDimensions.capacity) images per page")
-                    .foregroundStyle(.secondary)
-            }
-
-            Spacer()
-        }
-        .padding(.horizontal, 28)
-        .padding(.vertical, 18)
-        .background(.bar)
-    }
-
     private var layoutControls: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Picker("Layout", selection: $selectedGrid) {
-                ForEach(GridPreset.allCases) { preset in
-                    Text(preset.label).tag(preset)
+        VStack(alignment: .leading, spacing: 16) {
+            SettingsRow("Preset", subtitle: "Choose how images are arranged on each page.") {
+                Picker("Layout", selection: $selectedGrid) {
+                    ForEach(GridPreset.allCases) { preset in
+                        Text(preset.label).tag(preset)
+                    }
                 }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 260)
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(maxWidth: 360)
 
             if selectedGrid == .custom {
-                HStack(spacing: 18) {
-                    Stepper(value: $customColumns, in: 1...12) {
-                        Text("Columns \(customColumns)")
-                            .monospacedDigit()
-                    }
+                SettingsRow("Custom Grid", subtitle: "Set the number of image slots on each page.") {
+                    HStack(spacing: 14) {
+                        Stepper(value: $customColumns, in: 1...12) {
+                            Text("Columns \(customColumns)")
+                                .monospacedDigit()
+                        }
 
-                    Stepper(value: $customRows, in: 1...12) {
-                        Text("Rows \(customRows)")
-                            .monospacedDigit()
+                        Stepper(value: $customRows, in: 1...12) {
+                            Text("Rows \(customRows)")
+                                .monospacedDigit()
+                        }
                     }
                 }
             }
@@ -262,7 +251,7 @@ struct ContentView: View {
 
     private var pageControls: some View {
         VStack(alignment: .leading, spacing: 16) {
-            ControlRow("Size") {
+            SettingsRow("Sheet Size", subtitle: pageSizeDescription) {
                 Picker("Page", selection: $selectedPageSize) {
                     ForEach(PageSizePreset.allCases) { preset in
                         Text(preset.label).tag(preset)
@@ -272,16 +261,15 @@ struct ContentView: View {
             }
 
             if selectedPageSize == .custom {
-                ControlRow("Width") {
-                    MeasurementField(value: $customPageWidth, suffix: "in")
-                }
-
-                ControlRow("Height") {
-                    MeasurementField(value: $customPageHeight, suffix: "in")
+                SettingsRow("Custom Size", subtitle: "Measured in inches before orientation is applied.") {
+                    HStack(spacing: 14) {
+                        MeasurementField(title: "Width", value: $customPageWidth, suffix: "in")
+                        MeasurementField(title: "Height", value: $customPageHeight, suffix: "in")
+                    }
                 }
             }
 
-            ControlRow("Orientation") {
+            SettingsRow("Orientation", subtitle: orientation.label) {
                 Picker("Orientation", selection: $orientation) {
                     ForEach(PageOrientation.allCases) { orientation in
                         Text(orientation.label).tag(orientation)
@@ -292,71 +280,85 @@ struct ContentView: View {
                 .frame(width: 220)
             }
 
-            ControlRow("Numbers") {
-                Toggle("Show page numbers", isOn: $showsPageNumbers)
+            SettingsRow("Page Numbers", subtitle: "Show a small number in the PDF footer.") {
+                Toggle("", isOn: $showsPageNumbers)
+                    .toggleStyle(.switch)
+            }
+
+            if showsPageNumbers {
+                SettingsRow("Number Placement", subtitle: "Choose where the footer number appears.") {
+                    Picker("Number Placement", selection: $pageNumberPlacement) {
+                        ForEach(PageNumberPlacement.allCases) { placement in
+                            Label(placement.label, systemImage: placement.systemImage)
+                                .tag(placement)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 260)
+                }
             }
         }
     }
 
     private var headerControls: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Text")
-                    .foregroundStyle(.secondary)
-
-                TextEditor(text: $headerText)
-                    .font(.body)
-                    .frame(maxWidth: .infinity, minHeight: 96, maxHeight: 96)
-                    .padding(4)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 6)
-                            .stroke(Color.secondary.opacity(0.28))
-                    }
+        VStack(alignment: .leading, spacing: 18) {
+            InspectorGroup("Text") {
+                HeaderTextEditor(text: $headerText)
             }
 
-            ControlRow("Font") {
-                HStack(spacing: 10) {
-                    Picker("Family", selection: $headerFontFamily) {
-                        ForEach(HeaderFontFamily.allCases) { family in
-                            Text(family.label).tag(family)
+            InspectorGroup("Typography") {
+                VStack(alignment: .leading, spacing: 14) {
+                    SettingsRow("Font", subtitle: "Select the system font design and weight.") {
+                        HStack(spacing: 10) {
+                            Picker("Family", selection: $headerFontFamily) {
+                                ForEach(HeaderFontFamily.allCases) { family in
+                                    Text(family.label).tag(family)
+                                }
+                            }
+                            .frame(width: 160)
+
+                            Picker("Weight", selection: $headerFontWeight) {
+                                ForEach(HeaderFontWeight.allCases) { weight in
+                                    Text(weight.label).tag(weight)
+                                }
+                            }
+                            .frame(width: 138)
                         }
                     }
-                    .frame(width: 180)
 
-                    Picker("Weight", selection: $headerFontWeight) {
-                        ForEach(HeaderFontWeight.allCases) { weight in
-                            Text(weight.label).tag(weight)
+                    ControlRow("Size") {
+                        HStack(spacing: 12) {
+                            Slider(value: $headerFontSize, in: 8...72, step: 1)
+                                .frame(width: 240)
+
+                            Text("\(Int(headerFontSize)) pt")
+                                .monospacedDigit()
+                                .frame(width: 54, alignment: .trailing)
                         }
                     }
-                    .frame(width: 150)
                 }
             }
 
-            ControlRow("Size") {
-                HStack(spacing: 12) {
-                    Slider(value: $headerFontSize, in: 8...72, step: 1)
-                        .frame(width: 240)
-
-                    Text("\(Int(headerFontSize)) pt")
-                        .monospacedDigit()
-                        .frame(width: 54, alignment: .trailing)
-                }
-            }
-
-            ControlRow("Alignment") {
-                Picker("Alignment", selection: $headerAlignment) {
-                    ForEach(HeaderAlignment.allCases) { alignment in
-                        Label(alignment.label, systemImage: alignment.systemImage)
-                            .tag(alignment)
+            InspectorGroup("Placement") {
+                SettingsRow("Alignment", subtitle: headerAlignment.label) {
+                    Picker("Alignment", selection: $headerAlignment) {
+                        ForEach(HeaderAlignment.allCases) { alignment in
+                            Label(alignment.label, systemImage: alignment.systemImage)
+                                .tag(alignment)
+                        }
                     }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 240)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 240)
             }
 
-            ControlRow("Rule") {
-                Toggle("Show line under header", isOn: $showsHeaderRule)
+            InspectorGroup("Options") {
+                SettingsRow("Header Rule", subtitle: "Draw a line below the header text.") {
+                    Toggle("", isOn: $showsHeaderRule)
+                        .toggleStyle(.switch)
+                }
             }
         }
     }
@@ -488,6 +490,7 @@ struct ContentView: View {
             rows: gridDimensions.rows,
             pageSize: currentPageSize,
             showsPageNumbers: showsPageNumbers,
+            pageNumberPlacement: pageNumberPlacement,
             header: headerSettings
         )
 
@@ -512,17 +515,26 @@ struct ContentView: View {
 
 private struct ToolSection<Content: View>: View {
     let title: String
+    let systemImage: String
     let content: Content
 
-    init(_ title: String, @ViewBuilder content: () -> Content) {
+    init(_ title: String, systemImage: String, @ViewBuilder content: () -> Content) {
         self.title = title
+        self.systemImage = systemImage
         self.content = content()
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(title)
-                .font(.headline)
+            HStack(spacing: 8) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 18)
+
+                Text(title)
+                    .font(.headline)
+            }
 
             content
         }
@@ -548,6 +560,91 @@ private struct ControlRow<Content: View>: View {
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct SettingsRow<Control: View>: View {
+    let title: String
+    let subtitle: String?
+    let control: Control
+
+    init(_ title: String, subtitle: String? = nil, @ViewBuilder control: () -> Control) {
+        self.title = title
+        self.subtitle = subtitle
+        self.control = control()
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 16) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Spacer(minLength: 16)
+
+            control
+                .labelsHidden()
+                .controlSize(.large)
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+    }
+}
+
+private struct InspectorGroup<Content: View>: View {
+    let title: String
+    let content: Content
+
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(.caption)
+                .fontWeight(.medium)
+                .foregroundStyle(.secondary)
+                .textCase(.uppercase)
+
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct HeaderTextEditor: View {
+    @Binding var text: String
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 6)
+                .fill(Color(nsColor: .textBackgroundColor).opacity(0.65))
+
+            TextEditor(text: $text)
+                .font(.body)
+                .scrollContentBackground(.hidden)
+                .padding(4)
+
+            if text.isEmpty {
+                Text("Header text")
+                    .foregroundStyle(.tertiary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 9)
+                    .allowsHitTesting(false)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 96, maxHeight: 96)
+        .overlay {
+            RoundedRectangle(cornerRadius: 6)
+                .stroke(Color.secondary.opacity(0.28))
+        }
     }
 }
 
@@ -639,6 +736,7 @@ private struct LayoutPreview: View {
     let imageURLs: [URL]
     let pageNumber: Int
     let showsPageNumber: Bool
+    let pageNumberPlacement: PageNumberPlacement
     let header: HeaderSettings
 
     private var previewAspectRatio: CGFloat {
@@ -712,13 +810,13 @@ private struct LayoutPreview: View {
             }
             .padding(18)
         }
-        .overlay(alignment: .bottomTrailing) {
+        .overlay(alignment: pageNumberPlacement.swiftUIAlignment) {
             if showsPageNumber {
                 Text("\(pageNumber)")
                     .font(.system(size: pageNumberPreviewFontSize, weight: .regular))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
-                    .padding(.trailing, max(36 * previewScale, 12))
+                    .padding(.horizontal, max(36 * previewScale, 12))
                     .padding(.bottom, max(18 * previewScale, 8))
             }
         }
@@ -766,17 +864,24 @@ private struct PreviewImageCell: View {
 }
 
 private struct MeasurementField: View {
+    let title: String
     @Binding var value: Double
     let suffix: String
 
     var body: some View {
-        HStack(spacing: 8) {
-            TextField("", value: $value, format: .number.precision(.fractionLength(0...2)))
-                .textFieldStyle(.roundedBorder)
-                .frame(width: 84)
-
-            Text(suffix)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.caption)
                 .foregroundStyle(.secondary)
+
+            HStack(spacing: 8) {
+                TextField("", value: $value, format: .number.precision(.fractionLength(0...2)))
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 76)
+
+                Text(suffix)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 }
@@ -923,6 +1028,38 @@ enum HeaderAlignment: String, CaseIterable, Identifiable {
         case .leading: .leading
         case .center: .center
         case .trailing: .trailing
+        }
+    }
+}
+
+enum PageNumberPlacement: String, CaseIterable, Identifiable {
+    case bottomLeading
+    case bottomCenter
+    case bottomTrailing
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .bottomLeading: "Left"
+        case .bottomCenter: "Center"
+        case .bottomTrailing: "Right"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .bottomLeading: "arrow.down.left"
+        case .bottomCenter: "arrow.down"
+        case .bottomTrailing: "arrow.down.right"
+        }
+    }
+
+    var swiftUIAlignment: Alignment {
+        switch self {
+        case .bottomLeading: .bottomLeading
+        case .bottomCenter: .bottom
+        case .bottomTrailing: .bottomTrailing
         }
     }
 }

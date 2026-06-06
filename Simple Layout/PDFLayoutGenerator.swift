@@ -14,6 +14,7 @@ struct PDFExportSettings {
     let rows: Int
     let pageSize: CGSize
     let showsPageNumbers: Bool
+    let pageNumberPlacement: PageNumberPlacement
     let header: HeaderSettings
 
     let margin: CGFloat = 36
@@ -233,7 +234,7 @@ enum PDFLayoutGenerator {
         pageRect: CGRect
     ) {
         let paragraphStyle = NSMutableParagraphStyle()
-        paragraphStyle.alignment = .right
+        paragraphStyle.alignment = settings.pageNumberPlacement.nsTextAlignment
 
         let attributedPageNumber = NSAttributedString(
             string: "\(pageNumber)",
@@ -356,6 +357,16 @@ private extension HeaderAlignment {
         case .leading: .left
         case .center: .center
         case .trailing: .right
+        }
+    }
+}
+
+private extension PageNumberPlacement {
+    var nsTextAlignment: NSTextAlignment {
+        switch self {
+        case .bottomLeading: .left
+        case .bottomCenter: .center
+        case .bottomTrailing: .right
         }
     }
 }
