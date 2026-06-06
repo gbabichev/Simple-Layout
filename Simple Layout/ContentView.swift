@@ -10,6 +10,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ContentView: View {
+    @StateObject private var quickLookPreviewer = QuickLookPreviewer()
+
     @State private var images: [ImageFile] = []
     @State private var selectedGrid: GridPreset = .twoByTwo
     @State private var customColumns = 2
@@ -30,6 +32,7 @@ struct ContentView: View {
     @State private var exportMessage: String?
     @State private var alert: AppAlert?
     @State private var isExporting = false
+    @State private var isGeneratingPreview = false
     @State private var previewPageIndex = 0
 
     private var gridDimensions: GridDimensions {
@@ -82,6 +85,22 @@ struct ContentView: View {
         return "\(formattedInches(width)) x \(formattedInches(height)) in"
     }
 
+    private var pdfExportSettings: PDFExportSettings {
+        PDFExportSettings(
+            columns: gridDimensions.columns,
+            rows: gridDimensions.rows,
+            pageSize: currentPageSize,
+            cellSpacing: CGFloat(imageTilePadding),
+            showsPageNumbers: showsPageNumbers,
+            pageNumberPlacement: pageNumberPlacement,
+            header: headerSettings
+        )
+    }
+
+    private var canGeneratePDF: Bool {
+        !images.isEmpty && !isExporting && !isGeneratingPreview
+    }
+
     var body: some View {
         NavigationSplitView {
             ImageSidebarView(
@@ -97,6 +116,11 @@ struct ContentView: View {
                 .navigationSubtitle(layoutNavigationSubtitle)
         }
         .frame(minWidth: 1180, minHeight: 640)
+        .background(
+            SpaceKeyShortcut(isEnabled: canGeneratePDF) {
+                previewPDF()
+            }
+        )
         .toolbar {
             ToolbarItemGroup {
                 Button {
@@ -114,6 +138,14 @@ struct ContentView: View {
                 }
                 .disabled(images.isEmpty)
                 .help("Clear selected images")
+
+                Button {
+                    previewPDF()
+                } label: {
+                    Label(isGeneratingPreview ? "Previewing" : "Preview", systemImage: "eye")
+                }
+                .disabled(!canGeneratePDF)
+                .help("Preview PDF with Quick Look (Space)")
 
                 Button {
                     exportPDF()
@@ -232,6 +264,46 @@ struct ContentView: View {
         previewPageIndex = activePreviewPageIndex
     }
 
+    private func previewPDF() {
+        guard canGeneratePDF else { return }
+
+        isGeneratingPreview = true
+        defer { isGeneratingPreview = false }
+
+        do {
+            let outputURL = try quickLookPreviewURL()
+            try PDFLayoutGenerator.export(
+                imageURLs: images.map(\.url),
+                settings: pdfExportSettings,
+                outputURL: outputURL
+            )
+            quickLookPreviewer.preview(url: outputURL)
+        } catch {
+            alert = AppAlert(
+                title: "Preview Failed",
+                message: error.localizedDescription
+            )
+        }
+    }
+
+    private func quickLookPreviewURL() throws -> URL {
+        let directoryURL = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "Simple Layout Quick Look",
+            isDirectory: true
+        )
+        try FileManager.default.createDirectory(
+            at: directoryURL,
+            withIntermediateDirectories: true
+        )
+
+        let outputURL = directoryURL.appendingPathComponent("Simple Layout Preview.pdf")
+        if FileManager.default.fileExists(atPath: outputURL.path) {
+            try FileManager.default.removeItem(at: outputURL)
+        }
+
+        return outputURL
+    }
+
     private func exportPDF() {
         guard !images.isEmpty else { return }
 
@@ -243,23 +315,13 @@ struct ContentView: View {
 
         guard savePanel.runModal() == .OK, let outputURL = savePanel.url else { return }
 
-        let settings = PDFExportSettings(
-            columns: gridDimensions.columns,
-            rows: gridDimensions.rows,
-            pageSize: currentPageSize,
-            cellSpacing: CGFloat(imageTilePadding),
-            showsPageNumbers: showsPageNumbers,
-            pageNumberPlacement: pageNumberPlacement,
-            header: headerSettings
-        )
-
         isExporting = true
         defer { isExporting = false }
 
         do {
             try PDFLayoutGenerator.export(
                 imageURLs: images.map(\.url),
-                settings: settings,
+                settings: pdfExportSettings,
                 outputURL: outputURL
             )
             exportMessage = "Saved \(outputURL.lastPathComponent)"
