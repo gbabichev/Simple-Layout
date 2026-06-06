@@ -110,16 +110,6 @@ struct ContentView: View {
 
     private var imageSidebar: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text("Images")
-                    .font(.title3)
-                    .fontWeight(.semibold)
-
-                Spacer()
-            }
-            .padding([.horizontal, .top], 20)
-            .padding(.bottom, 12)
-
             if images.isEmpty {
                 ContentUnavailableView(
                     "No Images",
@@ -138,9 +128,12 @@ struct ContentView: View {
                             moveDown: { moveImage(from: index, to: index + 1) },
                             remove: { removeImage(at: index) }
                         )
+                        .listRowBackground(Color.clear)
                     }
                 }
                 .listStyle(.inset)
+                .scrollContentBackground(.hidden)
+                .background(Color.clear)
             }
 
             Divider()
