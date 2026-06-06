@@ -55,7 +55,7 @@ struct ContentView: View {
         } detail: {
             settingsView
         }
-        .frame(minWidth: 960, minHeight: 620)
+        .frame(minWidth: 1180, minHeight: 640)
         .alert(item: $alert) { alert in
             Alert(
                 title: Text(alert.title),
@@ -131,25 +131,58 @@ struct ContentView: View {
 
             Divider()
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    LayoutPreview(
-                        dimensions: gridDimensions,
-                        pageSize: currentPageSize,
-                        orientation: orientation,
-                        imageCount: images.count,
-                        header: headerSettings
-                    )
+            HStack(spacing: 0) {
+                previewColumn
 
-                    settingsForm
+                Divider()
 
-                    exportSummary
-                }
-                .padding(28)
-                .frame(maxWidth: 760, alignment: .leading)
+                inspectorColumn
             }
         }
         .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private var previewColumn: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                LayoutPreview(
+                    dimensions: gridDimensions,
+                    pageSize: currentPageSize,
+                    orientation: orientation,
+                    imageCount: images.count,
+                    header: headerSettings
+                )
+
+                previewSummary
+
+                exportSummary
+            }
+            .padding(32)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(minWidth: 360, idealWidth: 460, maxWidth: 560)
+        .background(Color(nsColor: .textBackgroundColor).opacity(0.45))
+    }
+
+    private var inspectorColumn: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) {
+                ToolSection("Layout") {
+                    layoutControls
+                }
+
+                ToolSection("Page") {
+                    pageControls
+                }
+
+                ToolSection("Header") {
+                    headerControls
+                }
+            }
+            .padding(28)
+            .frame(maxWidth: 540, alignment: .leading)
+        }
+        .frame(minWidth: 500, idealWidth: 520)
     }
 
     private var headerBar: some View {
@@ -180,50 +213,36 @@ struct ContentView: View {
         .background(.bar)
     }
 
-    private var settingsForm: some View {
-        Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 16) {
-            GridRow {
-                Text("Layout")
-                    .foregroundStyle(.secondary)
-
-                Picker("Layout", selection: $selectedGrid) {
-                    ForEach(GridPreset.allCases) { preset in
-                        Text(preset.label).tag(preset)
-                    }
+    private var layoutControls: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Picker("Layout", selection: $selectedGrid) {
+                ForEach(GridPreset.allCases) { preset in
+                    Text(preset.label).tag(preset)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(maxWidth: 360)
             }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(maxWidth: 360)
 
             if selectedGrid == .custom {
-                GridRow {
-                    Text("Columns")
-                        .foregroundStyle(.secondary)
-
+                HStack(spacing: 18) {
                     Stepper(value: $customColumns, in: 1...12) {
-                        Text("\(customColumns)")
+                        Text("Columns \(customColumns)")
                             .monospacedDigit()
                     }
-                    .frame(width: 180, alignment: .leading)
-                }
-
-                GridRow {
-                    Text("Rows")
-                        .foregroundStyle(.secondary)
 
                     Stepper(value: $customRows, in: 1...12) {
-                        Text("\(customRows)")
+                        Text("Rows \(customRows)")
                             .monospacedDigit()
                     }
-                    .frame(width: 180, alignment: .leading)
                 }
             }
+        }
+    }
 
-            GridRow {
-                Text("Page")
-                    .foregroundStyle(.secondary)
-
+    private var pageControls: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ControlRow("Size") {
                 Picker("Page", selection: $selectedPageSize) {
                     ForEach(PageSizePreset.allCases) { preset in
                         Text(preset.label).tag(preset)
@@ -233,25 +252,16 @@ struct ContentView: View {
             }
 
             if selectedPageSize == .custom {
-                GridRow {
-                    Text("Width")
-                        .foregroundStyle(.secondary)
-
+                ControlRow("Width") {
                     MeasurementField(value: $customPageWidth, suffix: "in")
                 }
 
-                GridRow {
-                    Text("Height")
-                        .foregroundStyle(.secondary)
-
+                ControlRow("Height") {
                     MeasurementField(value: $customPageHeight, suffix: "in")
                 }
             }
 
-            GridRow {
-                Text("Orientation")
-                    .foregroundStyle(.secondary)
-
+            ControlRow("Orientation") {
                 Picker("Orientation", selection: $orientation) {
                     ForEach(PageOrientation.allCases) { orientation in
                         Text(orientation.label).tag(orientation)
@@ -261,14 +271,18 @@ struct ContentView: View {
                 .labelsHidden()
                 .frame(width: 220)
             }
+        }
+    }
 
-            GridRow {
-                Text("Header")
+    private var headerControls: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Text")
                     .foregroundStyle(.secondary)
 
                 TextEditor(text: $headerText)
                     .font(.body)
-                    .frame(width: 420, height: 76)
+                    .frame(maxWidth: .infinity, minHeight: 96, maxHeight: 96)
                     .padding(4)
                     .overlay {
                         RoundedRectangle(cornerRadius: 6)
@@ -276,10 +290,7 @@ struct ContentView: View {
                     }
             }
 
-            GridRow {
-                Text("Font")
-                    .foregroundStyle(.secondary)
-
+            ControlRow("Font") {
                 HStack(spacing: 10) {
                     Picker("Family", selection: $headerFontFamily) {
                         ForEach(HeaderFontFamily.allCases) { family in
@@ -297,13 +308,10 @@ struct ContentView: View {
                 }
             }
 
-            GridRow {
-                Text("Size")
-                    .foregroundStyle(.secondary)
-
+            ControlRow("Size") {
                 HStack(spacing: 12) {
                     Slider(value: $headerFontSize, in: 8...72, step: 1)
-                        .frame(width: 260)
+                        .frame(width: 240)
 
                     Text("\(Int(headerFontSize)) pt")
                         .monospacedDigit()
@@ -311,10 +319,7 @@ struct ContentView: View {
                 }
             }
 
-            GridRow {
-                Text("Alignment")
-                    .foregroundStyle(.secondary)
-
+            ControlRow("Alignment") {
                 Picker("Alignment", selection: $headerAlignment) {
                     ForEach(HeaderAlignment.allCases) { alignment in
                         Label(alignment.label, systemImage: alignment.systemImage)
@@ -326,12 +331,17 @@ struct ContentView: View {
                 .frame(width: 240)
             }
 
-            GridRow {
-                Text("Rule")
-                    .foregroundStyle(.secondary)
-
+            ControlRow("Rule") {
                 Toggle("Show line under header", isOn: $showsHeaderRule)
             }
+        }
+    }
+
+    private var previewSummary: some View {
+        HStack(spacing: 18) {
+            SummaryMetric(title: "Sheet", value: pageSizeDescription)
+            SummaryMetric(title: "Grid", value: "\(gridDimensions.columns)x\(gridDimensions.rows)")
+            SummaryMetric(title: "Slots", value: "\(gridDimensions.capacity)")
         }
     }
 
@@ -353,6 +363,23 @@ struct ContentView: View {
     private var currentPageSize: CGSize {
         let baseSize = selectedPageSize.size(width: customPageWidth, height: customPageHeight)
         return orientation.apply(to: baseSize)
+    }
+
+    private var pageSizeDescription: String {
+        let width = currentPageSize.width / 72
+        let height = currentPageSize.height / 72
+        return "\(formattedInches(width)) x \(formattedInches(height)) in"
+    }
+
+    private func formattedInches(_ value: CGFloat) -> String {
+        var text = String(format: "%.2f", Double(value))
+        while text.last == "0" {
+            text.removeLast()
+        }
+        if text.last == "." {
+            text.removeLast()
+        }
+        return text
     }
 
     private func addImages() {
@@ -418,6 +445,47 @@ struct ContentView: View {
                 message: error.localizedDescription
             )
         }
+    }
+}
+
+private struct ToolSection<Content: View>: View {
+    let title: String
+    let content: Content
+
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(title)
+                .font(.headline)
+
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct ControlRow<Content: View>: View {
+    let title: String
+    let content: Content
+
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 14) {
+            Text(title)
+                .foregroundStyle(.secondary)
+                .frame(width: 82, alignment: .leading)
+
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -515,77 +583,52 @@ private struct LayoutPreview: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 28) {
-            ZStack(alignment: .top) {
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(Color.white)
-                    .shadow(color: .black.opacity(0.12), radius: 14, y: 6)
+        ZStack(alignment: .top) {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color.white)
+                .shadow(color: .black.opacity(0.12), radius: 14, y: 6)
 
-                VStack(spacing: 10) {
-                    if header.hasText {
-                        Text(header.trimmedText)
-                            .font(.system(
-                                size: header.previewFontSize,
-                                weight: header.fontWeight.swiftUIFontWeight,
-                                design: header.fontFamily.swiftUIFontDesign
-                            ))
-                            .multilineTextAlignment(header.alignment.swiftUITextAlignment)
-                            .lineLimit(4)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: header.alignment.swiftUIFrameAlignment)
+            VStack(spacing: 10) {
+                if header.hasText {
+                    Text(header.trimmedText)
+                        .font(.system(
+                            size: header.previewFontSize,
+                            weight: header.fontWeight.swiftUIFontWeight,
+                            design: header.fontFamily.swiftUIFontDesign
+                        ))
+                        .multilineTextAlignment(header.alignment.swiftUITextAlignment)
+                        .lineLimit(4)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: header.alignment.swiftUIFrameAlignment)
 
-                        if header.showsRule {
-                            Divider()
-                        }
-                    }
-
-                    LazyVGrid(
-                        columns: Array(
-                            repeating: GridItem(.flexible(), spacing: 6),
-                            count: dimensions.columns
-                        ),
-                        spacing: 6
-                    ) {
-                        ForEach(0..<dimensions.capacity, id: \.self) { index in
-                            RoundedRectangle(cornerRadius: 4)
-                                .fill(index < min(imageCount, dimensions.capacity) ? Color.accentColor.opacity(0.22) : Color(nsColor: .controlBackgroundColor))
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 4)
-                                        .stroke(Color.black.opacity(0.08))
-                                }
-                                .aspectRatio(1, contentMode: .fit)
-                        }
+                    if header.showsRule {
+                        Divider()
                     }
                 }
-                .padding(18)
+
+                LazyVGrid(
+                    columns: Array(
+                        repeating: GridItem(.flexible(), spacing: 6),
+                        count: dimensions.columns
+                    ),
+                    spacing: 6
+                ) {
+                    ForEach(0..<dimensions.capacity, id: \.self) { index in
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(index < min(imageCount, dimensions.capacity) ? Color.accentColor.opacity(0.22) : Color(nsColor: .controlBackgroundColor))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 4)
+                                    .stroke(Color.black.opacity(0.08))
+                            }
+                            .aspectRatio(1, contentMode: .fit)
+                    }
+                }
             }
-            .aspectRatio(previewAspectRatio, contentMode: .fit)
-            .frame(width: orientation == .portrait ? 250 : 320)
-
-            VStack(alignment: .leading, spacing: 12) {
-                SummaryMetric(title: "Sheet", value: pageSizeDescription)
-                SummaryMetric(title: "Grid", value: "\(dimensions.columns)x\(dimensions.rows)")
-                SummaryMetric(title: "Slots", value: "\(dimensions.capacity)")
-            }
-            .frame(minWidth: 160, alignment: .leading)
+            .padding(18)
         }
-    }
-
-    private var pageSizeDescription: String {
-        let width = pageSize.width / 72
-        let height = pageSize.height / 72
-        return "\(formattedInches(width)) x \(formattedInches(height)) in"
-    }
-
-    private func formattedInches(_ value: CGFloat) -> String {
-        var text = String(format: "%.2f", Double(value))
-        while text.last == "0" {
-            text.removeLast()
-        }
-        if text.last == "." {
-            text.removeLast()
-        }
-        return text
+        .aspectRatio(previewAspectRatio, contentMode: .fit)
+        .frame(width: orientation == .portrait ? 310 : 390)
+        .frame(maxWidth: .infinity, alignment: .center)
     }
 }
 
