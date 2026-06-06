@@ -9,6 +9,7 @@ import SwiftUI
 
 struct HeaderTextEditor: View {
     @Binding var text: String
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -18,6 +19,7 @@ struct HeaderTextEditor: View {
             TextEditor(text: $text)
                 .font(.body)
                 .scrollContentBackground(.hidden)
+                .focused($isFocused)
                 .padding(4)
 
             if text.isEmpty {
@@ -32,6 +34,11 @@ struct HeaderTextEditor: View {
         .overlay {
             RoundedRectangle(cornerRadius: 6)
                 .stroke(Color.secondary.opacity(0.28))
+        }
+        .onAppear {
+            Task { @MainActor in
+                isFocused = false
+            }
         }
     }
 }

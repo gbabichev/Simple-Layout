@@ -116,11 +116,6 @@ struct ContentView: View {
                 .navigationSubtitle(layoutNavigationSubtitle)
         }
         .frame(minWidth: 1180, minHeight: 640)
-        .background(
-            SpaceKeyShortcut(isEnabled: canGeneratePDF) {
-                previewPDF()
-            }
-        )
         .toolbar {
             ToolbarItemGroup {
                 Button {
@@ -144,8 +139,9 @@ struct ContentView: View {
                 } label: {
                     Label(isGeneratingPreview ? "Previewing" : "Preview", systemImage: "eye")
                 }
+                .keyboardShortcut("y", modifiers: [.command])
                 .disabled(!canGeneratePDF)
-                .help("Preview PDF with Quick Look (Space)")
+                .help("Preview PDF with Quick Look (Command-Y)")
 
                 Button {
                     exportPDF()
