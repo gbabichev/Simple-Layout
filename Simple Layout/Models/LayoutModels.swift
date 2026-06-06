@@ -1,0 +1,274 @@
+//
+//  LayoutModels.swift
+//  Simple Layout
+//
+//  Created by George Babichev on 6/6/26.
+//
+
+import Foundation
+import SwiftUI
+
+struct AppAlert: Identifiable {
+    let id = UUID()
+    let title: String
+    let message: String
+}
+
+struct ImageFile: Identifiable, Hashable {
+    let id = UUID()
+    let url: URL
+}
+
+struct HeaderSettings: Equatable {
+    let text: String
+    let fontFamily: HeaderFontFamily
+    let fontWeight: HeaderFontWeight
+    let fontSize: Double
+    let alignment: HeaderAlignment
+    let showsRule: Bool
+
+    var trimmedText: String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var hasText: Bool {
+        !trimmedText.isEmpty
+    }
+
+    var clampedFontSize: CGFloat {
+        CGFloat(min(max(fontSize, 8), 72))
+    }
+}
+
+enum HeaderFontFamily: String, CaseIterable, Identifiable {
+    case system
+    case serif
+    case rounded
+    case monospaced
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .system: "System"
+        case .serif: "Serif"
+        case .rounded: "Rounded"
+        case .monospaced: "Monospaced"
+        }
+    }
+
+    var swiftUIFontDesign: Font.Design {
+        switch self {
+        case .system: .default
+        case .serif: .serif
+        case .rounded: .rounded
+        case .monospaced: .monospaced
+        }
+    }
+}
+
+enum HeaderFontWeight: String, CaseIterable, Identifiable {
+    case regular
+    case medium
+    case semibold
+    case bold
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .regular: "Regular"
+        case .medium: "Medium"
+        case .semibold: "Semibold"
+        case .bold: "Bold"
+        }
+    }
+
+    var swiftUIFontWeight: Font.Weight {
+        switch self {
+        case .regular: .regular
+        case .medium: .medium
+        case .semibold: .semibold
+        case .bold: .bold
+        }
+    }
+}
+
+enum HeaderAlignment: String, CaseIterable, Identifiable {
+    case leading
+    case center
+    case trailing
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .leading: "Left"
+        case .center: "Center"
+        case .trailing: "Right"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .leading: "text.alignleft"
+        case .center: "text.aligncenter"
+        case .trailing: "text.alignright"
+        }
+    }
+
+    var swiftUITextAlignment: TextAlignment {
+        switch self {
+        case .leading: .leading
+        case .center: .center
+        case .trailing: .trailing
+        }
+    }
+
+    var swiftUIFrameAlignment: Alignment {
+        switch self {
+        case .leading: .leading
+        case .center: .center
+        case .trailing: .trailing
+        }
+    }
+}
+
+enum PageNumberPlacement: String, CaseIterable, Identifiable {
+    case bottomLeading
+    case bottomCenter
+    case bottomTrailing
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .bottomLeading: "Left"
+        case .bottomCenter: "Center"
+        case .bottomTrailing: "Right"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .bottomLeading: "arrow.down.left"
+        case .bottomCenter: "arrow.down"
+        case .bottomTrailing: "arrow.down.right"
+        }
+    }
+
+    var swiftUIAlignment: Alignment {
+        switch self {
+        case .bottomLeading: .bottomLeading
+        case .bottomCenter: .bottom
+        case .bottomTrailing: .bottomTrailing
+        }
+    }
+}
+
+enum GridPreset: String, CaseIterable, Identifiable {
+    case twoByTwo
+    case fourByFour
+    case custom
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .twoByTwo: "2x2"
+        case .fourByFour: "4x4"
+        case .custom: "Custom"
+        }
+    }
+
+    func dimensions(customColumns: Int, customRows: Int) -> GridDimensions {
+        switch self {
+        case .twoByTwo:
+            GridDimensions(columns: 2, rows: 2)
+        case .fourByFour:
+            GridDimensions(columns: 4, rows: 4)
+        case .custom:
+            GridDimensions(
+                columns: max(1, customColumns),
+                rows: max(1, customRows)
+            )
+        }
+    }
+}
+
+struct GridDimensions: Equatable {
+    let columns: Int
+    let rows: Int
+
+    var capacity: Int {
+        columns * rows
+    }
+}
+
+enum PageOrientation: String, CaseIterable, Identifiable {
+    case portrait
+    case landscape
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .portrait: "Portrait"
+        case .landscape: "Landscape"
+        }
+    }
+
+    func apply(to size: CGSize) -> CGSize {
+        switch self {
+        case .portrait:
+            CGSize(width: min(size.width, size.height), height: max(size.width, size.height))
+        case .landscape:
+            CGSize(width: max(size.width, size.height), height: min(size.width, size.height))
+        }
+    }
+}
+
+enum PageSizePreset: String, CaseIterable, Identifiable {
+    case letter
+    case legal
+    case tabloid
+    case a4
+    case a5
+    case custom
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .letter: "Letter 8.5 x 11"
+        case .legal: "Legal 8.5 x 14"
+        case .tabloid: "Tabloid 11 x 17"
+        case .a4: "A4 8.27 x 11.69"
+        case .a5: "A5 5.83 x 8.27"
+        case .custom: "Custom"
+        }
+    }
+
+    func size(width: Double, height: Double) -> CGSize {
+        let inches: CGSize
+        switch self {
+        case .letter:
+            inches = CGSize(width: 8.5, height: 11)
+        case .legal:
+            inches = CGSize(width: 8.5, height: 14)
+        case .tabloid:
+            inches = CGSize(width: 11, height: 17)
+        case .a4:
+            inches = CGSize(width: 8.27, height: 11.69)
+        case .a5:
+            inches = CGSize(width: 5.83, height: 8.27)
+        case .custom:
+            inches = CGSize(
+                width: max(1, width),
+                height: max(1, height)
+            )
+        }
+
+        return CGSize(width: inches.width * 72, height: inches.height * 72)
+    }
+}

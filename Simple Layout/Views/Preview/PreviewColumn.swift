@@ -1,0 +1,82 @@
+//
+//  PreviewColumn.swift
+//  Simple Layout
+//
+//  Created by George Babichev on 6/6/26.
+//
+
+import SwiftUI
+
+struct PreviewColumn: View {
+    let gridDimensions: GridDimensions
+    let pageSize: CGSize
+    let orientation: PageOrientation
+    let imageURLs: [URL]
+    let activePageIndex: Int
+    let pageCount: Int
+    let showsPageNumber: Bool
+    let pageNumberPlacement: PageNumberPlacement
+    let header: HeaderSettings
+    let pageSizeDescription: String
+    let imageCount: Int
+    let exportMessage: String?
+    let previousPage: () -> Void
+    let nextPage: () -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                LayoutPreview(
+                    dimensions: gridDimensions,
+                    pageSize: pageSize,
+                    orientation: orientation,
+                    imageURLs: imageURLs,
+                    pageNumber: activePageIndex + 1,
+                    showsPageNumber: showsPageNumber,
+                    pageNumberPlacement: pageNumberPlacement,
+                    header: header
+                )
+
+                if pageCount > 1 {
+                    PreviewPageControls(
+                        activePageIndex: activePageIndex,
+                        pageCount: pageCount,
+                        previousPage: previousPage,
+                        nextPage: nextPage
+                    )
+                }
+
+                previewSummary
+
+                exportSummary
+            }
+            .padding(32)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(minWidth: 360, idealWidth: 460, maxWidth: 560)
+        .background(Color(nsColor: .textBackgroundColor).opacity(0.45))
+    }
+
+    private var previewSummary: some View {
+        HStack(spacing: 18) {
+            SummaryMetric(title: "Sheet", value: pageSizeDescription)
+            SummaryMetric(title: "Grid", value: "\(gridDimensions.columns)x\(gridDimensions.rows)")
+            SummaryMetric(title: "Slots", value: "\(gridDimensions.capacity)")
+        }
+    }
+
+    private var exportSummary: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 18) {
+                SummaryMetric(title: "Images", value: "\(imageCount)")
+                SummaryMetric(title: "Per Page", value: "\(gridDimensions.capacity)")
+                SummaryMetric(title: "Pages", value: "\(pageCount)")
+            }
+
+            if let exportMessage {
+                Label(exportMessage, systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+            }
+        }
+    }
+}

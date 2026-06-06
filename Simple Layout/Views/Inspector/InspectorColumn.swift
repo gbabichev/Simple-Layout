@@ -1,0 +1,68 @@
+//
+//  InspectorColumn.swift
+//  Simple Layout
+//
+//  Created by George Babichev on 6/6/26.
+//
+
+import SwiftUI
+
+struct InspectorColumn: View {
+    @Binding var selectedGrid: GridPreset
+    @Binding var customColumns: Int
+    @Binding var customRows: Int
+    @Binding var selectedPageSize: PageSizePreset
+    @Binding var customPageWidth: Double
+    @Binding var customPageHeight: Double
+    @Binding var orientation: PageOrientation
+    @Binding var showsPageNumbers: Bool
+    @Binding var pageNumberPlacement: PageNumberPlacement
+    @Binding var headerText: String
+    @Binding var headerFontFamily: HeaderFontFamily
+    @Binding var headerFontWeight: HeaderFontWeight
+    @Binding var headerFontSize: Double
+    @Binding var headerAlignment: HeaderAlignment
+    @Binding var showsHeaderRule: Bool
+
+    let pageSizeDescription: String
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) {
+                ToolSection("Layout", systemImage: "square.grid.2x2") {
+                    LayoutControls(
+                        selectedGrid: $selectedGrid,
+                        customColumns: $customColumns,
+                        customRows: $customRows
+                    )
+                }
+
+                ToolSection("Page", systemImage: "doc") {
+                    PageControls(
+                        selectedPageSize: $selectedPageSize,
+                        customPageWidth: $customPageWidth,
+                        customPageHeight: $customPageHeight,
+                        orientation: $orientation,
+                        showsPageNumbers: $showsPageNumbers,
+                        pageNumberPlacement: $pageNumberPlacement,
+                        pageSizeDescription: pageSizeDescription
+                    )
+                }
+
+                ToolSection("Header", systemImage: "textformat") {
+                    HeaderControls(
+                        headerText: $headerText,
+                        headerFontFamily: $headerFontFamily,
+                        headerFontWeight: $headerFontWeight,
+                        headerFontSize: $headerFontSize,
+                        headerAlignment: $headerAlignment,
+                        showsHeaderRule: $showsHeaderRule
+                    )
+                }
+            }
+            .padding(28)
+            .frame(maxWidth: 540, alignment: .leading)
+        }
+        .frame(minWidth: 500, idealWidth: 520)
+    }
+}

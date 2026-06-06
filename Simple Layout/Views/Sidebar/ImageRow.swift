@@ -1,0 +1,89 @@
+//
+//  ImageRow.swift
+//  Simple Layout
+//
+//  Created by George Babichev on 6/6/26.
+//
+
+import SwiftUI
+
+struct ImageRow: View {
+    let image: ImageFile
+    let index: Int
+    let canMoveUp: Bool
+    let canMoveDown: Bool
+    let moveUp: () -> Void
+    let moveDown: () -> Void
+    let remove: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ThumbnailView(url: image.url)
+                .frame(width: 44, height: 44)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(image.url.deletingPathExtension().lastPathComponent)
+                    .lineLimit(1)
+
+                Text("#\(index + 1)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            HStack(spacing: 4) {
+                Button(action: moveUp) {
+                    Image(systemName: "chevron.up")
+                }
+                .disabled(!canMoveUp)
+                .help("Move up")
+
+                Button(action: moveDown) {
+                    Image(systemName: "chevron.down")
+                }
+                .disabled(!canMoveDown)
+                .help("Move down")
+
+                Button(action: remove) {
+                    Image(systemName: "trash")
+                }
+                .help("Remove")
+            }
+            .buttonStyle(.borderless)
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+private struct ThumbnailView: View {
+    let url: URL
+
+    var body: some View {
+        Group {
+            if let image = loadImage() {
+                Image(nsImage: image)
+                    .resizable()
+                    .scaledToFill()
+            } else {
+                ZStack {
+                    Color(nsColor: .quaternaryLabelColor)
+                    Image(systemName: "photo")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func loadImage() -> NSImage? {
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer {
+            if accessed {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        return NSImage(contentsOf: url)
+    }
+}
