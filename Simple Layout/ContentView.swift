@@ -27,6 +27,7 @@ struct ContentView: View {
     @State private var exportMessage: String?
     @State private var alert: AppAlert?
     @State private var isExporting = false
+    @State private var previewPageIndex = 0
 
     private var gridDimensions: GridDimensions {
         selectedGrid.dimensions(customColumns: customColumns, customRows: customRows)
@@ -46,6 +47,20 @@ struct ContentView: View {
             alignment: headerAlignment,
             showsRule: showsHeaderRule
         )
+    }
+
+    private var activePreviewPageIndex: Int {
+        min(previewPageIndex, max(pageCount - 1, 0))
+    }
+
+    private var previewPageImages: [ImageFile] {
+        guard gridDimensions.capacity > 0, !images.isEmpty else { return [] }
+
+        let startIndex = activePreviewPageIndex * gridDimensions.capacity
+        let endIndex = min(startIndex + gridDimensions.capacity, images.count)
+        guard startIndex < endIndex else { return [] }
+
+        return Array(images[startIndex..<endIndex])
     }
 
     var body: some View {
@@ -118,6 +133,7 @@ struct ContentView: View {
                 Button("Clear") {
                     images.removeAll()
                     exportMessage = nil
+                    previewPageIndex = 0
                 }
                 .disabled(images.isEmpty)
             }
@@ -149,9 +165,13 @@ struct ContentView: View {
                     dimensions: gridDimensions,
                     pageSize: currentPageSize,
                     orientation: orientation,
-                    imageCount: images.count,
+                    imageURLs: previewPageImages.map(\.url),
                     header: headerSettings
                 )
+
+                if pageCount > 1 {
+                    previewPageControls
+                }
 
                 previewSummary
 
@@ -345,6 +365,34 @@ struct ContentView: View {
         }
     }
 
+    private var previewPageControls: some View {
+        HStack(spacing: 12) {
+            Text("Preview page \(activePreviewPageIndex + 1) of \(pageCount)")
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+
+            Spacer()
+
+            Button {
+                previewPageIndex = max(activePreviewPageIndex - 1, 0)
+            } label: {
+                Image(systemName: "chevron.left")
+            }
+            .help("Previous page")
+            .disabled(activePreviewPageIndex == 0)
+
+            Button {
+                previewPageIndex = min(activePreviewPageIndex + 1, max(pageCount - 1, 0))
+            } label: {
+                Image(systemName: "chevron.right")
+            }
+            .help("Next page")
+            .disabled(activePreviewPageIndex >= pageCount - 1)
+        }
+        .buttonStyle(.bordered)
+        .frame(maxWidth: 420)
+    }
+
     private var exportSummary: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 18) {
@@ -396,6 +444,7 @@ struct ContentView: View {
         let existingURLs = Set(images.map(\.url))
         images.append(contentsOf: newImages.filter { !existingURLs.contains($0.url) })
         exportMessage = nil
+        previewPageIndex = activePreviewPageIndex
     }
 
     private func moveImage(from source: Int, to destination: Int) {
@@ -403,12 +452,14 @@ struct ContentView: View {
         let image = images.remove(at: source)
         images.insert(image, at: destination)
         exportMessage = nil
+        previewPageIndex = activePreviewPageIndex
     }
 
     private func removeImage(at index: Int) {
         guard images.indices.contains(index) else { return }
         images.remove(at: index)
         exportMessage = nil
+        previewPageIndex = activePreviewPageIndex
     }
 
     private func exportPDF() {
@@ -574,12 +625,25 @@ private struct LayoutPreview: View {
     let dimensions: GridDimensions
     let pageSize: CGSize
     let orientation: PageOrientation
-    let imageCount: Int
+    let imageURLs: [URL]
     let header: HeaderSettings
 
     private var previewAspectRatio: CGFloat {
         guard pageSize.height > 0 else { return 8.5 / 11.0 }
         return pageSize.width / pageSize.height
+    }
+
+    private var previewWidth: CGFloat {
+        orientation == .portrait ? 310 : 390
+    }
+
+    private var previewScale: CGFloat {
+        guard pageSize.width > 0 else { return 1 }
+        return previewWidth / pageSize.width
+    }
+
+    private var headerPreviewFontSize: CGFloat {
+        max(header.clampedFontSize * previewScale, 5)
     }
 
     var body: some View {
@@ -592,7 +656,7 @@ private struct LayoutPreview: View {
                 if header.hasText {
                     Text(header.trimmedText)
                         .font(.system(
-                            size: header.previewFontSize,
+                            size: headerPreviewFontSize,
                             weight: header.fontWeight.swiftUIFontWeight,
                             design: header.fontFamily.swiftUIFontDesign
                         ))
@@ -614,21 +678,63 @@ private struct LayoutPreview: View {
                     spacing: 6
                 ) {
                     ForEach(0..<dimensions.capacity, id: \.self) { index in
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(index < min(imageCount, dimensions.capacity) ? Color.accentColor.opacity(0.22) : Color(nsColor: .controlBackgroundColor))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 4)
-                                    .stroke(Color.black.opacity(0.08))
-                            }
-                            .aspectRatio(1, contentMode: .fit)
+                        if imageURLs.indices.contains(index) {
+                            PreviewImageCell(url: imageURLs[index])
+                                .aspectRatio(1, contentMode: .fit)
+                        } else {
+                            RoundedRectangle(cornerRadius: 4)
+                                .fill(Color(nsColor: .controlBackgroundColor))
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .stroke(Color.black.opacity(0.08))
+                                }
+                                .aspectRatio(1, contentMode: .fit)
+                        }
                     }
                 }
             }
             .padding(18)
         }
         .aspectRatio(previewAspectRatio, contentMode: .fit)
-        .frame(width: orientation == .portrait ? 310 : 390)
+        .frame(width: previewWidth)
         .frame(maxWidth: .infinity, alignment: .center)
+    }
+}
+
+private struct PreviewImageCell: View {
+    let url: URL
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 4)
+                .fill(Color.white)
+
+            if let image = loadImage() {
+                Image(nsImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(3)
+            } else {
+                Image(systemName: "photo")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 4)
+                .stroke(Color.black.opacity(0.1))
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 4))
+    }
+
+    private func loadImage() -> NSImage? {
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer {
+            if accessed {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        return NSImage(contentsOf: url)
     }
 }
 
@@ -697,10 +803,6 @@ struct HeaderSettings: Equatable {
 
     var clampedFontSize: CGFloat {
         CGFloat(min(max(fontSize, 8), 72))
-    }
-
-    var previewFontSize: CGFloat {
-        min(max(clampedFontSize * 0.72, 9), 24)
     }
 }
 
