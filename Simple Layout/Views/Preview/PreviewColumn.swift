@@ -11,6 +11,7 @@ struct PreviewColumn: View {
     let gridDimensions: GridDimensions
     let pageSize: CGSize
     let orientation: PageOrientation
+    let cellSpacing: CGFloat
     let imageURLs: [URL]
     let activePageIndex: Int
     let pageCount: Int
@@ -30,6 +31,7 @@ struct PreviewColumn: View {
                     dimensions: gridDimensions,
                     pageSize: pageSize,
                     orientation: orientation,
+                    cellSpacing: cellSpacing,
                     imageURLs: imageURLs,
                     pageNumber: activePageIndex + 1,
                     showsPageNumber: showsPageNumber,

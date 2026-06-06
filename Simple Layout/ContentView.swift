@@ -14,6 +14,7 @@ struct ContentView: View {
     @State private var selectedGrid: GridPreset = .twoByTwo
     @State private var customColumns = 2
     @State private var customRows = 2
+    @State private var imageTilePadding = 12.0
     @State private var selectedPageSize: PageSizePreset = .letter
     @State private var orientation: PageOrientation = .portrait
     @State private var customPageWidth = 8.5
@@ -139,6 +140,7 @@ struct ContentView: View {
                 gridDimensions: gridDimensions,
                 pageSize: currentPageSize,
                 orientation: orientation,
+                cellSpacing: CGFloat(imageTilePadding),
                 imageURLs: previewPageImages.map(\.url),
                 activePageIndex: activePreviewPageIndex,
                 pageCount: pageCount,
@@ -162,6 +164,7 @@ struct ContentView: View {
                 selectedGrid: $selectedGrid,
                 customColumns: $customColumns,
                 customRows: $customRows,
+                imageTilePadding: $imageTilePadding,
                 selectedPageSize: $selectedPageSize,
                 customPageWidth: $customPageWidth,
                 customPageHeight: $customPageHeight,
@@ -244,6 +247,7 @@ struct ContentView: View {
             columns: gridDimensions.columns,
             rows: gridDimensions.rows,
             pageSize: currentPageSize,
+            cellSpacing: CGFloat(imageTilePadding),
             showsPageNumbers: showsPageNumbers,
             pageNumberPlacement: pageNumberPlacement,
             header: headerSettings

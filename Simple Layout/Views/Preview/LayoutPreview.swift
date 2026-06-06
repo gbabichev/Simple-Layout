@@ -11,6 +11,7 @@ struct LayoutPreview: View {
     let dimensions: GridDimensions
     let pageSize: CGSize
     let orientation: PageOrientation
+    let cellSpacing: CGFloat
     let imageURLs: [URL]
     let pageNumber: Int
     let showsPageNumber: Bool
@@ -39,6 +40,10 @@ struct LayoutPreview: View {
         max(9 * previewScale, 5)
     }
 
+    private var previewCellSpacing: CGFloat {
+        max(cellSpacing * previewScale, 0)
+    }
+
     var body: some View {
         ZStack(alignment: .top) {
             RoundedRectangle(cornerRadius: 8)
@@ -65,10 +70,10 @@ struct LayoutPreview: View {
 
                 LazyVGrid(
                     columns: Array(
-                        repeating: GridItem(.flexible(), spacing: 6),
+                        repeating: GridItem(.flexible(), spacing: previewCellSpacing),
                         count: dimensions.columns
                     ),
-                    spacing: 6
+                    spacing: previewCellSpacing
                 ) {
                     ForEach(0..<dimensions.capacity, id: \.self) { index in
                         if imageURLs.indices.contains(index) {

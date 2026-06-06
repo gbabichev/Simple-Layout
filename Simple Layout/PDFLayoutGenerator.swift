@@ -13,12 +13,12 @@ struct PDFExportSettings {
     let columns: Int
     let rows: Int
     let pageSize: CGSize
+    let cellSpacing: CGFloat
     let showsPageNumbers: Bool
     let pageNumberPlacement: PageNumberPlacement
     let header: HeaderSettings
 
     let margin: CGFloat = 36
-    let cellSpacing: CGFloat = 12
     let minimumHeaderHeight: CGFloat = 40
     let headerSpacing: CGFloat = 16
     let pageNumberFontSize: CGFloat = 9

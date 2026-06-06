@@ -11,6 +11,7 @@ struct InspectorColumn: View {
     @Binding var selectedGrid: GridPreset
     @Binding var customColumns: Int
     @Binding var customRows: Int
+    @Binding var imageTilePadding: Double
     @Binding var selectedPageSize: PageSizePreset
     @Binding var customPageWidth: Double
     @Binding var customPageHeight: Double
@@ -33,7 +34,8 @@ struct InspectorColumn: View {
                     LayoutControls(
                         selectedGrid: $selectedGrid,
                         customColumns: $customColumns,
-                        customRows: $customRows
+                        customRows: $customRows,
+                        imageTilePadding: $imageTilePadding
                     )
                 }
 
