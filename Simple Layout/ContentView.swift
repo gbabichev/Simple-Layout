@@ -18,6 +18,7 @@ struct ContentView: View {
     @State private var orientation: PageOrientation = .portrait
     @State private var customPageWidth = 8.5
     @State private var customPageHeight = 11.0
+    @State private var showsPageNumbers = false
     @State private var headerText = ""
     @State private var headerFontFamily: HeaderFontFamily = .system
     @State private var headerFontWeight: HeaderFontWeight = .semibold
@@ -173,6 +174,8 @@ struct ContentView: View {
                     pageSize: currentPageSize,
                     orientation: orientation,
                     imageURLs: previewPageImages.map(\.url),
+                    pageNumber: activePreviewPageIndex + 1,
+                    showsPageNumber: showsPageNumbers,
                     header: headerSettings
                 )
 
@@ -287,6 +290,10 @@ struct ContentView: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .frame(width: 220)
+            }
+
+            ControlRow("Numbers") {
+                Toggle("Show page numbers", isOn: $showsPageNumbers)
             }
         }
     }
@@ -480,6 +487,7 @@ struct ContentView: View {
             columns: gridDimensions.columns,
             rows: gridDimensions.rows,
             pageSize: currentPageSize,
+            showsPageNumbers: showsPageNumbers,
             header: headerSettings
         )
 
@@ -629,6 +637,8 @@ private struct LayoutPreview: View {
     let pageSize: CGSize
     let orientation: PageOrientation
     let imageURLs: [URL]
+    let pageNumber: Int
+    let showsPageNumber: Bool
     let header: HeaderSettings
 
     private var previewAspectRatio: CGFloat {
@@ -647,6 +657,10 @@ private struct LayoutPreview: View {
 
     private var headerPreviewFontSize: CGFloat {
         max(header.clampedFontSize * previewScale, 5)
+    }
+
+    private var pageNumberPreviewFontSize: CGFloat {
+        max(9 * previewScale, 5)
     }
 
     var body: some View {
@@ -697,6 +711,16 @@ private struct LayoutPreview: View {
                 }
             }
             .padding(18)
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if showsPageNumber {
+                Text("\(pageNumber)")
+                    .font(.system(size: pageNumberPreviewFontSize, weight: .regular))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .padding(.trailing, max(36 * previewScale, 12))
+                    .padding(.bottom, max(18 * previewScale, 8))
+            }
         }
         .aspectRatio(previewAspectRatio, contentMode: .fit)
         .frame(width: previewWidth)

@@ -13,12 +13,14 @@ struct PDFExportSettings {
     let columns: Int
     let rows: Int
     let pageSize: CGSize
+    let showsPageNumbers: Bool
     let header: HeaderSettings
 
     let margin: CGFloat = 36
     let cellSpacing: CGFloat = 12
     let minimumHeaderHeight: CGFloat = 40
     let headerSpacing: CGFloat = 16
+    let pageNumberFontSize: CGFloat = 9
 
     var capacity: Int {
         columns * rows
@@ -59,11 +61,12 @@ enum PDFLayoutGenerator {
             context.closePDF()
         }
 
-        for pageImageURLs in imageURLs.chunked(into: settings.capacity) {
+        for (pageIndex, pageImageURLs) in imageURLs.chunked(into: settings.capacity).enumerated() {
             context.beginPDFPage(nil)
             drawPageBackground(in: context, pageRect: mediaBox)
             try drawPage(
                 imageURLs: pageImageURLs,
+                pageNumber: pageIndex + 1,
                 settings: settings,
                 context: context,
                 pageRect: mediaBox
@@ -74,6 +77,7 @@ enum PDFLayoutGenerator {
 
     private static func drawPage(
         imageURLs: [URL],
+        pageNumber: Int,
         settings: PDFExportSettings,
         context: CGContext,
         pageRect: CGRect
@@ -139,6 +143,10 @@ enum PDFLayoutGenerator {
             )
 
             try drawImage(at: imageURL, in: cellRect)
+        }
+
+        if settings.showsPageNumbers {
+            drawPageNumber(pageNumber, settings: settings, pageRect: pageRect)
         }
     }
 
@@ -217,6 +225,32 @@ enum PDFLayoutGenerator {
         rule.move(to: CGPoint(x: margin, y: rect.minY - 8))
         rule.line(to: CGPoint(x: pageRect.maxX - margin, y: rect.minY - 8))
         rule.stroke()
+    }
+
+    private static func drawPageNumber(
+        _ pageNumber: Int,
+        settings: PDFExportSettings,
+        pageRect: CGRect
+    ) {
+        let paragraphStyle = NSMutableParagraphStyle()
+        paragraphStyle.alignment = .right
+
+        let attributedPageNumber = NSAttributedString(
+            string: "\(pageNumber)",
+            attributes: [
+                .font: NSFont.systemFont(ofSize: settings.pageNumberFontSize, weight: .regular),
+                .foregroundColor: NSColor.secondaryLabelColor,
+                .paragraphStyle: paragraphStyle
+            ]
+        )
+        let drawRect = CGRect(
+            x: settings.margin,
+            y: settings.margin / 2,
+            width: pageRect.width - settings.margin * 2,
+            height: settings.pageNumberFontSize + 4
+        )
+
+        attributedPageNumber.draw(with: drawRect, options: [.usesLineFragmentOrigin, .usesFontLeading])
     }
 
     private static func drawImage(at imageURL: URL, in cellRect: CGRect) throws {
