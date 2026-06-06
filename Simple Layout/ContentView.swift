@@ -71,6 +71,34 @@ struct ContentView: View {
             settingsView
         }
         .frame(minWidth: 1180, minHeight: 640)
+        .toolbar {
+            ToolbarItemGroup {
+                Button {
+                    addImages()
+                } label: {
+                    Label("Add File", systemImage: "plus")
+                }
+                .keyboardShortcut("o", modifiers: [.command])
+                .help("Add image files")
+
+                Button {
+                    clearImages()
+                } label: {
+                    Label("Clear", systemImage: "trash")
+                }
+                .disabled(images.isEmpty)
+                .help("Clear selected images")
+
+                Button {
+                    exportPDF()
+                } label: {
+                    Label(isExporting ? "Exporting" : "Export", systemImage: "square.and.arrow.down")
+                }
+                .keyboardShortcut("s", modifiers: [.command])
+                .disabled(images.isEmpty || isExporting)
+                .help("Export PDF")
+            }
+        }
         .alert(item: $alert) { alert in
             Alert(
                 title: Text(alert.title),
@@ -88,13 +116,6 @@ struct ContentView: View {
                     .fontWeight(.semibold)
 
                 Spacer()
-
-                Button {
-                    addImages()
-                } label: {
-                    Label("Add", systemImage: "plus")
-                }
-                .keyboardShortcut("o", modifiers: [.command])
             }
             .padding([.horizontal, .top], 20)
             .padding(.bottom, 12)
@@ -129,13 +150,6 @@ struct ContentView: View {
                     .foregroundStyle(.secondary)
 
                 Spacer()
-
-                Button("Clear") {
-                    images.removeAll()
-                    exportMessage = nil
-                    previewPageIndex = 0
-                }
-                .disabled(images.isEmpty)
             }
             .padding(20)
         }
@@ -217,16 +231,6 @@ struct ContentView: View {
             }
 
             Spacer()
-
-            Button {
-                exportPDF()
-            } label: {
-                Label(isExporting ? "Exporting" : "Export PDF", systemImage: "square.and.arrow.down")
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .disabled(images.isEmpty || isExporting)
-            .keyboardShortcut("s", modifiers: [.command])
         }
         .padding(.horizontal, 28)
         .padding(.vertical, 18)
@@ -445,6 +449,12 @@ struct ContentView: View {
         images.append(contentsOf: newImages.filter { !existingURLs.contains($0.url) })
         exportMessage = nil
         previewPageIndex = activePreviewPageIndex
+    }
+
+    private func clearImages() {
+        images.removeAll()
+        exportMessage = nil
+        previewPageIndex = 0
     }
 
     private func moveImage(from source: Int, to destination: Int) {
