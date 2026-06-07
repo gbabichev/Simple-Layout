@@ -21,9 +21,9 @@ struct LayoutControls: View {
                         Text(preset.label).tag(preset)
                     }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
                 .labelsHidden()
-                .frame(width: 260)
+                .frame(width: 160)
             }
 
             if selectedGrid == .custom {

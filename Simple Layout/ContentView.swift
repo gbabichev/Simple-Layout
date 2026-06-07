@@ -14,7 +14,7 @@ struct ContentView: View {
 
     @State private var imageSlots: [ImageFile?] = []
     @State private var arrangementMode: ImageArrangementMode = .auto
-    @State private var selectedGrid: GridPreset = .twoByTwo
+    @State private var selectedGrid: GridPreset = .twoByThree
     @State private var customColumns = 2
     @State private var customRows = 2
     @State private var imageTilePadding = 12.0

@@ -226,6 +226,9 @@ enum PageNumberPlacement: String, CaseIterable, Identifiable {
 
 enum GridPreset: String, CaseIterable, Identifiable {
     case twoByTwo
+    case twoByThree
+    case threeByThree
+    case threeByFour
     case fourByFour
     case custom
 
@@ -234,6 +237,9 @@ enum GridPreset: String, CaseIterable, Identifiable {
     var label: String {
         switch self {
         case .twoByTwo: "2x2"
+        case .twoByThree: "2x3"
+        case .threeByThree: "3x3"
+        case .threeByFour: "3x4"
         case .fourByFour: "4x4"
         case .custom: "Custom"
         }
@@ -243,6 +249,12 @@ enum GridPreset: String, CaseIterable, Identifiable {
         switch self {
         case .twoByTwo:
             GridDimensions(columns: 2, rows: 2)
+        case .twoByThree:
+            GridDimensions(columns: 2, rows: 3)
+        case .threeByThree:
+            GridDimensions(columns: 3, rows: 3)
+        case .threeByFour:
+            GridDimensions(columns: 3, rows: 4)
         case .fourByFour:
             GridDimensions(columns: 4, rows: 4)
         case .custom:
