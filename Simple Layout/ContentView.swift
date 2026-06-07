@@ -26,7 +26,7 @@ struct ContentView: View {
     @AppStorage("customPageHeight") private var customPageHeight = 11.0
     @AppStorage("showsPageNumbers") private var showsPageNumbers = false
     @AppStorage("pageNumberPlacement") private var pageNumberPlacement: PageNumberPlacement = .bottomTrailing
-    @AppStorage("headerText") private var headerText = ""
+    @State private var headerText = ""
     @AppStorage("headerFontFamily") private var headerFontFamily: HeaderFontFamily = .system
     @AppStorage("headerFontWeight") private var headerFontWeight: HeaderFontWeight = .semibold
     @AppStorage("headerFontSize") private var headerFontSize = 18.0
@@ -261,6 +261,9 @@ struct ContentView: View {
                     onDownload: { updateCenter.openAvailableUpdateDownloadPage() }
                 )
             }
+        }
+        .onAppear {
+            UserDefaults.standard.removeObject(forKey: "headerText")
         }
     }
 

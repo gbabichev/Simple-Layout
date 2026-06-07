@@ -14,7 +14,7 @@ struct LayoutControls: View {
     @Binding var imageTilePadding: Double
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 12) {
             SettingsRow("Preset", subtitle: "Choose how images are arranged on each page.") {
                 Picker("Layout", selection: $selectedGrid) {
                     ForEach(GridPreset.allCases) { preset in

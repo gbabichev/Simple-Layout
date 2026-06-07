@@ -14,9 +14,9 @@ struct NoteControls: View {
     @Binding var noteAlignment: HeaderAlignment
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 14) {
             InspectorGroup("Typography") {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 10) {
                     SettingsRow("Font", subtitle: "Select the system font design and weight.") {
                         HStack(spacing: 10) {
                             Picker("Family", selection: $noteFontFamily) {

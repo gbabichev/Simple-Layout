@@ -18,7 +18,7 @@ struct PageControls: View {
     let pageSizeDescription: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 12) {
             SettingsRow("Sheet Size", subtitle: pageSizeDescription) {
                 Picker("Page", selection: $selectedPageSize) {
                     ForEach(PageSizePreset.allCases) { preset in

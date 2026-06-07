@@ -19,7 +19,7 @@ struct ToolSection<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: systemImage)
                     .font(.system(size: 13, weight: .semibold))
@@ -46,7 +46,7 @@ struct ControlRow<Content: View>: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 14) {
+        HStack(alignment: .center, spacing: 10) {
             Text(title)
                 .foregroundStyle(.secondary)
                 .frame(width: 82, alignment: .leading)
@@ -69,7 +69,7 @@ struct SettingsRow<Control: View>: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 16) {
+        HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
 
@@ -80,13 +80,13 @@ struct SettingsRow<Control: View>: View {
                 }
             }
 
-            Spacer(minLength: 16)
+            Spacer(minLength: 10)
 
             control
                 .labelsHidden()
                 .controlSize(.large)
         }
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
     }
 }
 
@@ -100,7 +100,7 @@ struct InspectorGroup<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             Text(title)
                 .font(.caption)
                 .fontWeight(.medium)

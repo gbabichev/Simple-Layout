@@ -33,7 +33,7 @@ struct InspectorColumn: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: 22) {
                 ToolSection("Layout", systemImage: "square.grid.2x2") {
                     LayoutControls(
                         selectedGrid: $selectedGrid,
@@ -75,7 +75,7 @@ struct InspectorColumn: View {
                     )
                 }
             }
-            .padding(28)
+            .padding(22)
             .frame(maxWidth: 540, alignment: .leading)
         }
         .frame(minWidth: 500, idealWidth: 520)

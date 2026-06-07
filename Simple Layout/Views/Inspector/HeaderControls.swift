@@ -16,13 +16,13 @@ struct HeaderControls: View {
     @Binding var showsHeaderRule: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 14) {
             InspectorGroup("Text") {
                 HeaderTextEditor(text: $headerText)
             }
 
             InspectorGroup("Typography") {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 10) {
                     SettingsRow("Font", subtitle: "Select the system font design and weight.") {
                         HStack(spacing: 10) {
                             Picker("Family", selection: $headerFontFamily) {
