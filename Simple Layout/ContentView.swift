@@ -39,7 +39,9 @@ struct ContentView: View {
     @AppStorage("noteAlignment") private var noteAlignment: HeaderAlignment = .center
     @State private var exportMessage: String?
     @State private var alert: AppAlert?
+    @State private var exportDocument = PDFExportDocument()
     @State private var isExporting = false
+    @State private var isPresentingFileExporter = false
     @State private var isGeneratingPreview = false
     @State private var previewPageIndex = 0
     @State private var noteEditor: ImageNoteEditorState?
@@ -233,6 +235,22 @@ struct ContentView: View {
                 message: Text(alert.message),
                 dismissButton: .default(Text("OK"))
             )
+        }
+        .fileExporter(
+            isPresented: $isPresentingFileExporter,
+            document: exportDocument,
+            contentType: .pdf,
+            defaultFilename: "Simple Layout"
+        ) { result in
+            switch result {
+            case .success(let outputURL):
+                exportMessage = "Saved \(outputURL.lastPathComponent)"
+            case .failure(let error):
+                alert = AppAlert(
+                    title: "Export Failed",
+                    message: error.localizedDescription
+                )
+            }
         }
         .sheet(item: $noteEditor) { editor in
             ImageNoteEditorSheet(
@@ -593,32 +611,44 @@ struct ContentView: View {
     }
 
     private func exportPDF() {
-        guard placedImageCount > 0 else { return }
-
-        let savePanel = NSSavePanel()
-        savePanel.allowedContentTypes = [.pdf]
-        savePanel.canCreateDirectories = true
-        savePanel.isExtensionHidden = false
-        savePanel.nameFieldStringValue = "Simple Layout.pdf"
-
-        guard savePanel.runModal() == .OK, let outputURL = savePanel.url else { return }
+        guard canGeneratePDF else { return }
 
         isExporting = true
         defer { isExporting = false }
 
         do {
+            let outputURL = try temporaryExportURL()
             try PDFLayoutGenerator.export(
                 imageSlots: exportImageSlots,
                 settings: pdfExportSettings,
                 outputURL: outputURL
             )
-            exportMessage = "Saved \(outputURL.lastPathComponent)"
+            exportDocument = PDFExportDocument(data: try Data(contentsOf: outputURL))
+            isPresentingFileExporter = true
         } catch {
             alert = AppAlert(
                 title: "Export Failed",
                 message: error.localizedDescription
             )
         }
+    }
+
+    private func temporaryExportURL() throws -> URL {
+        let directoryURL = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "Simple Layout File Exporter",
+            isDirectory: true
+        )
+        try FileManager.default.createDirectory(
+            at: directoryURL,
+            withIntermediateDirectories: true
+        )
+
+        let outputURL = directoryURL.appendingPathComponent("Simple Layout.pdf")
+        if FileManager.default.fileExists(atPath: outputURL.path) {
+            try FileManager.default.removeItem(at: outputURL)
+        }
+
+        return outputURL
     }
 }
 
