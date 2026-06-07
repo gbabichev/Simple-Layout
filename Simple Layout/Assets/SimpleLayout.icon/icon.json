@@ -1,0 +1,42 @@
+{
+  "fill" : {
+    "solid" : "display-p3:0.85640,0.96783,0.94737,1.00000"
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "image-name" : "layout.png",
+          "name" : "layout",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              0.4999999999999716,
+              12.999999999999972
+            ]
+          }
+        }
+      ],
+      "position" : {
+        "scale" : 2.2,
+        "translation-in-points" : [
+          0,
+          0
+        ]
+      },
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0.5
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : [
+      "macOS"
+    ]
+  }
+}
