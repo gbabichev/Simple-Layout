@@ -14,6 +14,7 @@ struct PageControls: View {
     @Binding var orientation: PageOrientation
     @Binding var showsPageNumbers: Bool
     @Binding var pageNumberPlacement: PageNumberPlacement
+    @Binding var pdfCompression: PDFCompressionPreset
 
     let pageSizeDescription: String
 
@@ -65,6 +66,16 @@ struct PageControls: View {
                     .labelsHidden()
                     .frame(width: 260)
                 }
+            }
+
+            SettingsRow("PDF Compression", subtitle: pdfCompression.subtitle) {
+                Picker("PDF Compression", selection: $pdfCompression) {
+                    ForEach(PDFCompressionPreset.allCases) { preset in
+                        Text(preset.label).tag(preset)
+                    }
+                }
+                .pickerStyle(.menu)
+                .frame(width: 180)
             }
         }
     }

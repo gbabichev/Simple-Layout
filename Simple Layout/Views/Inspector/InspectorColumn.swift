@@ -18,6 +18,7 @@ struct InspectorColumn: View {
     @Binding var orientation: PageOrientation
     @Binding var showsPageNumbers: Bool
     @Binding var pageNumberPlacement: PageNumberPlacement
+    @Binding var pdfCompression: PDFCompressionPreset
     @Binding var headerText: String
     @Binding var headerFontFamily: HeaderFontFamily
     @Binding var headerFontWeight: HeaderFontWeight
@@ -51,6 +52,7 @@ struct InspectorColumn: View {
                         orientation: $orientation,
                         showsPageNumbers: $showsPageNumbers,
                         pageNumberPlacement: $pageNumberPlacement,
+                        pdfCompression: $pdfCompression,
                         pageSizeDescription: pageSizeDescription
                     )
                 }

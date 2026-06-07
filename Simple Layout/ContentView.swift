@@ -26,6 +26,7 @@ struct ContentView: View {
     @AppStorage("customPageHeight") private var customPageHeight = 11.0
     @AppStorage("showsPageNumbers") private var showsPageNumbers = false
     @AppStorage("pageNumberPlacement") private var pageNumberPlacement: PageNumberPlacement = .bottomTrailing
+    @AppStorage("pdfCompressionPreset") private var pdfCompression: PDFCompressionPreset = .balanced
     @State private var headerText = ""
     @AppStorage("headerFontFamily") private var headerFontFamily: HeaderFontFamily = .system
     @AppStorage("headerFontWeight") private var headerFontWeight: HeaderFontWeight = .semibold
@@ -162,6 +163,7 @@ struct ContentView: View {
             cellSpacing: CGFloat(imageTilePadding),
             showsPageNumbers: showsPageNumbers,
             pageNumberPlacement: pageNumberPlacement,
+            imageCompression: pdfCompression,
             header: headerSettings,
             note: noteSettings
         )
@@ -310,6 +312,7 @@ struct ContentView: View {
                 orientation: $orientation,
                 showsPageNumbers: $showsPageNumbers,
                 pageNumberPlacement: $pageNumberPlacement,
+                pdfCompression: $pdfCompression,
                 headerText: $headerText,
                 headerFontFamily: $headerFontFamily,
                 headerFontWeight: $headerFontWeight,

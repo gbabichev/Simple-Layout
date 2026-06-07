@@ -8,6 +8,8 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 
 struct PDFExportSettings {
     let columns: Int
@@ -16,6 +18,7 @@ struct PDFExportSettings {
     let cellSpacing: CGFloat
     let showsPageNumbers: Bool
     let pageNumberPlacement: PageNumberPlacement
+    let imageCompression: PDFCompressionPreset
     let header: HeaderSettings
     let note: NoteSettings
 
@@ -150,7 +153,11 @@ enum PDFLayoutGenerator {
             )
 
             let imageRect = cellRect.insetBy(dx: settings.imageTilePadding, dy: settings.imageTilePadding)
-            try drawImage(at: imageSlot.url, in: imageRect)
+            try drawImage(
+                at: imageSlot.url,
+                in: imageRect,
+                compression: settings.imageCompression
+            )
             if imageSlot.hasNote {
                 drawImageNote(imageSlot.trimmedNote, in: cellRect, settings: settings)
             }
@@ -311,7 +318,11 @@ enum PDFLayoutGenerator {
         attributedNote.draw(with: drawRect, options: [.usesLineFragmentOrigin, .usesFontLeading])
     }
 
-    private static func drawImage(at imageURL: URL, in cellRect: CGRect) throws {
+    private static func drawImage(
+        at imageURL: URL,
+        in cellRect: CGRect,
+        compression: PDFCompressionPreset
+    ) throws {
         let accessed = imageURL.startAccessingSecurityScopedResource()
         defer {
             if accessed {
@@ -324,7 +335,13 @@ enum PDFLayoutGenerator {
         }
 
         let drawRect = aspectFitRect(for: image.size, in: cellRect)
-        image.draw(
+        let outputImage = optimizedImage(
+            at: imageURL,
+            targetPointSize: drawRect.size,
+            compression: compression
+        ) ?? image
+
+        outputImage.draw(
             in: drawRect,
             from: .zero,
             operation: .sourceOver,
@@ -332,6 +349,110 @@ enum PDFLayoutGenerator {
             respectFlipped: false,
             hints: [.interpolation: NSImageInterpolation.high]
         )
+    }
+
+    private static func optimizedImage(
+        at imageURL: URL,
+        targetPointSize: CGSize,
+        compression: PDFCompressionPreset
+    ) -> NSImage? {
+        guard let maximumDPI = compression.maximumDPI else { return nil }
+
+        let targetMaxPixelSize = max(targetPointSize.width, targetPointSize.height) / 72 * maximumDPI
+        let requestedMaxPixelSize = max(1, Int(ceil(targetMaxPixelSize)))
+
+        guard let source = CGImageSourceCreateWithURL(imageURL as CFURL, nil) else {
+            return nil
+        }
+
+        let thumbnailMaxPixelSize = min(
+            requestedMaxPixelSize,
+            sourceMaximumPixelSize(from: source) ?? requestedMaxPixelSize
+        )
+
+        let thumbnailOptions: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: thumbnailMaxPixelSize
+        ]
+
+        guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(
+            source,
+            0,
+            thumbnailOptions as CFDictionary
+        ) else {
+            return nil
+        }
+
+        guard let jpegData = flattenedJPEGData(
+            from: thumbnail,
+            quality: compression.jpegQuality
+        ) else {
+            return NSImage(cgImage: thumbnail, size: .zero)
+        }
+
+        return NSImage(data: jpegData)
+    }
+
+    private static func sourceMaximumPixelSize(from source: CGImageSource) -> Int? {
+        guard
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let width = properties[kCGImagePropertyPixelWidth] as? Int,
+            let height = properties[kCGImagePropertyPixelHeight] as? Int
+        else {
+            return nil
+        }
+
+        return max(width, height)
+    }
+
+    private static func flattenedJPEGData(from image: CGImage, quality: CGFloat) -> Data? {
+        let width = image.width
+        let height = image.height
+        guard width > 0, height > 0 else { return nil }
+
+        guard let bitmapContext = CGContext(
+            data: nil,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+        ) else {
+            return nil
+        }
+
+        let drawRect = CGRect(x: 0, y: 0, width: width, height: height)
+        bitmapContext.setFillColor(NSColor.white.cgColor)
+        bitmapContext.fill(drawRect)
+        bitmapContext.draw(image, in: drawRect)
+
+        guard let flattenedImage = bitmapContext.makeImage() else {
+            return nil
+        }
+
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(
+            data,
+            UTType.jpeg.identifier as CFString,
+            1,
+            nil
+        ) else {
+            return nil
+        }
+
+        let destinationOptions = [
+            kCGImageDestinationLossyCompressionQuality: min(max(quality, 0), 1)
+        ] as CFDictionary
+
+        CGImageDestinationAddImage(destination, flattenedImage, destinationOptions)
+        guard CGImageDestinationFinalize(destination) else {
+            return nil
+        }
+
+        return data as Data
     }
 
     private static func aspectFitRect(for imageSize: CGSize, in container: CGRect) -> CGRect {

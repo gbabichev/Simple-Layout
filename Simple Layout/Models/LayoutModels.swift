@@ -276,6 +276,46 @@ enum PageNumberPlacement: String, CaseIterable, Identifiable {
     }
 }
 
+enum PDFCompressionPreset: String, CaseIterable, Identifiable {
+    case original
+    case balanced
+    case smallFile
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .original: "Original"
+        case .balanced: "Balanced"
+        case .smallFile: "Small File"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .original: "Keep source image quality."
+        case .balanced: "Reduce file size with print-friendly quality."
+        case .smallFile: "Prioritize smaller PDFs."
+        }
+    }
+
+    var maximumDPI: CGFloat? {
+        switch self {
+        case .original: nil
+        case .balanced: 220
+        case .smallFile: 140
+        }
+    }
+
+    var jpegQuality: CGFloat {
+        switch self {
+        case .original: 1
+        case .balanced: 0.82
+        case .smallFile: 0.62
+        }
+    }
+}
+
 enum GridPreset: String, CaseIterable, Identifiable {
     case twoByTwo
     case twoByThree
