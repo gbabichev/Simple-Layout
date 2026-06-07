@@ -9,7 +9,7 @@ import SwiftUI
 
 struct ImageRow: View {
     let image: ImageFile
-    let index: Int
+    let slotIndex: Int
     let canMoveUp: Bool
     let canMoveDown: Bool
     let moveUp: () -> Void
@@ -26,7 +26,7 @@ struct ImageRow: View {
                 Text(image.url.deletingPathExtension().lastPathComponent)
                     .lineLimit(1)
 
-                Text("#\(index + 1)")
+                Text("Slot \(slotIndex + 1)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -54,6 +54,11 @@ struct ImageRow: View {
             .buttonStyle(.borderless)
         }
         .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .onDrag {
+            let payload = ImageDragPayload(operation: .copy, imageID: image.id)
+            return NSItemProvider(object: payload.stringValue as NSString)
+        }
     }
 }
 

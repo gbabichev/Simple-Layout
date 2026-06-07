@@ -12,7 +12,8 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @StateObject private var quickLookPreviewer = QuickLookPreviewer()
 
-    @State private var images: [ImageFile] = []
+    @State private var imageSlots: [ImageFile?] = []
+    @State private var arrangementMode: ImageArrangementMode = .auto
     @State private var selectedGrid: GridPreset = .twoByTwo
     @State private var customColumns = 2
     @State private var customRows = 2
@@ -40,8 +41,8 @@ struct ContentView: View {
     }
 
     private var pageCount: Int {
-        guard gridDimensions.capacity > 0, !images.isEmpty else { return 0 }
-        return Int(ceil(Double(images.count) / Double(gridDimensions.capacity)))
+        guard gridDimensions.capacity > 0, placedImageCount > 0 else { return 0 }
+        return Int(ceil(Double(visibleSlotCount) / Double(gridDimensions.capacity)))
     }
 
     private var layoutNavigationSubtitle: String {
@@ -64,14 +65,62 @@ struct ContentView: View {
         min(previewPageIndex, max(pageCount - 1, 0))
     }
 
-    private var previewPageImages: [ImageFile] {
-        guard gridDimensions.capacity > 0, !images.isEmpty else { return [] }
+    private var placedImages: [ImageFile] {
+        imageSlots.compactMap(\.self)
+    }
 
-        let startIndex = activePreviewPageIndex * gridDimensions.capacity
-        let endIndex = min(startIndex + gridDimensions.capacity, images.count)
-        guard startIndex < endIndex else { return [] }
+    private var imagePlacements: [ImagePlacement] {
+        imageSlots.enumerated().compactMap { index, image in
+            guard let image else { return nil }
+            return ImagePlacement(slotIndex: index, image: image)
+        }
+    }
 
-        return Array(images[startIndex..<endIndex])
+    private var placedImageCount: Int {
+        imagePlacements.count
+    }
+
+    private var visibleSlotCount: Int {
+        guard gridDimensions.capacity > 0, placedImageCount > 0 else { return 0 }
+
+        switch arrangementMode {
+        case .auto:
+            return placedImageCount
+        case .free:
+            return max(trimmedImageSlots(imageSlots).count, gridDimensions.capacity)
+        }
+    }
+
+    private var previewPageImageSlots: [ImageFile?] {
+        guard gridDimensions.capacity > 0 else { return [] }
+
+        let startIndex = activePreviewPageStartIndex
+
+        return (0..<gridDimensions.capacity).map { offset in
+            let slotIndex = startIndex + offset
+            guard imageSlots.indices.contains(slotIndex) else { return nil }
+            return imageSlots[slotIndex]
+        }
+    }
+
+    private var exportImageURLs: [URL?] {
+        switch arrangementMode {
+        case .auto:
+            return placedImages.map { Optional.some($0.url) }
+        case .free:
+            return trimmedImageSlots(imageSlots).map { $0?.url }
+        }
+    }
+
+    private var arrangementModeBinding: Binding<ImageArrangementMode> {
+        Binding(
+            get: { arrangementMode },
+            set: { setArrangementMode($0) }
+        )
+    }
+
+    private var activePreviewPageStartIndex: Int {
+        activePreviewPageIndex * gridDimensions.capacity
     }
 
     private var currentPageSize: CGSize {
@@ -98,13 +147,15 @@ struct ContentView: View {
     }
 
     private var canGeneratePDF: Bool {
-        !images.isEmpty && !isExporting && !isGeneratingPreview
+        placedImageCount > 0 && !isExporting && !isGeneratingPreview
     }
 
     var body: some View {
         NavigationSplitView {
             ImageSidebarView(
-                images: images,
+                placements: imagePlacements,
+                canMoveUp: canMoveImageUp,
+                canMoveDown: canMoveImageDown,
                 moveUp: { moveImage(from: $0, to: $0 - 1) },
                 moveDown: { moveImage(from: $0, to: $0 + 1) },
                 remove: removeImage
@@ -131,7 +182,7 @@ struct ContentView: View {
                 } label: {
                     Label("Clear", systemImage: "trash")
                 }
-                .disabled(images.isEmpty)
+                .disabled(placedImageCount == 0)
                 .help("Clear selected images")
 
                 Button {
@@ -149,7 +200,7 @@ struct ContentView: View {
                     Label(isExporting ? "Exporting" : "Export", systemImage: "square.and.arrow.down")
                 }
                 .keyboardShortcut("s", modifiers: [.command])
-                .disabled(images.isEmpty || isExporting)
+                .disabled(placedImageCount == 0 || isExporting)
                 .help("Export PDF")
             }
         }
@@ -169,15 +220,19 @@ struct ContentView: View {
                 pageSize: currentPageSize,
                 orientation: orientation,
                 cellSpacing: CGFloat(imageTilePadding),
-                imageURLs: previewPageImages.map(\.url),
+                imageSlots: previewPageImageSlots,
+                arrangementMode: arrangementModeBinding,
                 activePageIndex: activePreviewPageIndex,
                 pageCount: pageCount,
                 showsPageNumber: showsPageNumbers,
                 pageNumberPlacement: pageNumberPlacement,
                 header: headerSettings,
                 pageSizeDescription: pageSizeDescription,
-                imageCount: images.count,
+                imageCount: placedImageCount,
                 exportMessage: exportMessage,
+                pageStartIndex: activePreviewPageStartIndex,
+                placeImage: placeImage,
+                removeImage: removeImage,
                 previousPage: {
                     previewPageIndex = max(activePreviewPageIndex - 1, 0)
                 },
@@ -233,31 +288,191 @@ struct ContentView: View {
         guard panel.runModal() == .OK else { return }
 
         let newImages = panel.urls.map(ImageFile.init(url:))
-        let existingURLs = Set(images.map(\.url))
-        images.append(contentsOf: newImages.filter { !existingURLs.contains($0.url) })
+        switch arrangementMode {
+        case .auto:
+            imageSlots.append(contentsOf: newImages.map { Optional.some($0) })
+            compactImageSlots()
+        case .free:
+            newImages.forEach(placeNewImageInNextAvailableSlot)
+        }
         exportMessage = nil
         previewPageIndex = activePreviewPageIndex
     }
 
     private func clearImages() {
-        images.removeAll()
+        imageSlots.removeAll()
         exportMessage = nil
         previewPageIndex = 0
     }
 
     private func moveImage(from source: Int, to destination: Int) {
-        guard images.indices.contains(source), images.indices.contains(destination) else { return }
-        let image = images.remove(at: source)
-        images.insert(image, at: destination)
+        moveImage(at: source, to: destination)
+    }
+
+    private func canMoveImageUp(from slotIndex: Int) -> Bool {
+        switch arrangementMode {
+        case .auto:
+            return slotIndex > 0
+        case .free:
+            return slotIndex > 0
+        }
+    }
+
+    private func canMoveImageDown(from slotIndex: Int) -> Bool {
+        switch arrangementMode {
+        case .auto:
+            return slotIndex < placedImageCount - 1
+        case .free:
+            let maxVisibleSlotIndex = max(pageCount * gridDimensions.capacity - 1, 0)
+            return slotIndex < maxVisibleSlotIndex
+        }
+    }
+
+    private func placeImage(_ payload: ImageDragPayload, at destination: Int) {
+        switch payload.operation {
+        case .move:
+            moveImage(id: payload.imageID, to: destination)
+        case .copy:
+            copyImage(id: payload.imageID, to: destination)
+        }
+    }
+
+    private func moveImage(id: ImageFile.ID, to destination: Int) {
+        guard let source = imageSlots.firstIndex(where: { $0?.id == id }) else { return }
+
+        moveImage(at: source, to: destination)
+    }
+
+    private func moveImage(at source: Int, to destination: Int) {
+        switch arrangementMode {
+        case .auto:
+            moveAutoArrangedImage(at: source, to: destination)
+        case .free:
+            moveFreeArrangedImage(at: source, to: destination)
+        }
+    }
+
+    private func moveAutoArrangedImage(at source: Int, to destination: Int) {
+        var packedImages = placedImages
+        guard packedImages.indices.contains(source), !packedImages.isEmpty else { return }
+
+        let safeDestination = min(max(destination, 0), packedImages.count - 1)
+        guard source != safeDestination else { return }
+
+        let image = packedImages.remove(at: source)
+        packedImages.insert(image, at: safeDestination)
+        imageSlots = packedImages.map { Optional.some($0) }
+        exportMessage = nil
+        previewPageIndex = activePreviewPageIndex
+    }
+
+    private func moveFreeArrangedImage(at source: Int, to destination: Int) {
+        guard destination >= 0, imageSlots.indices.contains(source), let image = imageSlots[source] else { return }
+
+        ensureSlotExists(destination)
+        guard source != destination else { return }
+
+        if let destinationImage = imageSlots[destination] {
+            imageSlots[source] = destinationImage
+        } else {
+            imageSlots[source] = nil
+        }
+        imageSlots[destination] = image
+        trimTrailingEmptySlots()
+        exportMessage = nil
+        previewPageIndex = activePreviewPageIndex
+    }
+
+    private func copyImage(id: ImageFile.ID, to destination: Int) {
+        guard let image = imageSlots.compactMap(\.self).first(where: { $0.id == id }) else { return }
+
+        switch arrangementMode {
+        case .auto:
+            copyAutoArrangedImage(image, to: destination)
+        case .free:
+            copyFreeArrangedImage(image, to: destination)
+        }
+    }
+
+    private func copyAutoArrangedImage(_ image: ImageFile, to destination: Int) {
+        var packedImages = placedImages
+        let safeDestination = min(max(destination, 0), packedImages.count)
+        packedImages.insert(ImageFile(url: image.url), at: safeDestination)
+        imageSlots = packedImages.map { Optional.some($0) }
+        exportMessage = nil
+        previewPageIndex = activePreviewPageIndex
+    }
+
+    private func copyFreeArrangedImage(_ image: ImageFile, to destination: Int) {
+        guard destination >= 0 else { return }
+
+        ensureSlotExists(destination)
+        let copiedImage = ImageFile(url: image.url)
+        if imageSlots[destination] == nil {
+            imageSlots[destination] = copiedImage
+        } else {
+            imageSlots.insert(copiedImage, at: destination)
+        }
         exportMessage = nil
         previewPageIndex = activePreviewPageIndex
     }
 
     private func removeImage(at index: Int) {
-        guard images.indices.contains(index) else { return }
-        images.remove(at: index)
+        guard imageSlots.indices.contains(index), imageSlots[index] != nil else { return }
+
+        switch arrangementMode {
+        case .auto:
+            imageSlots.remove(at: index)
+            compactImageSlots()
+        case .free:
+            imageSlots[index] = nil
+            trimTrailingEmptySlots()
+        }
         exportMessage = nil
         previewPageIndex = activePreviewPageIndex
+    }
+
+    private func setArrangementMode(_ newMode: ImageArrangementMode) {
+        arrangementMode = newMode
+
+        switch newMode {
+        case .auto:
+            compactImageSlots()
+        case .free:
+            trimTrailingEmptySlots()
+        }
+        exportMessage = nil
+        previewPageIndex = activePreviewPageIndex
+    }
+
+    private func placeNewImageInNextAvailableSlot(_ image: ImageFile) {
+        if let availableIndex = imageSlots.firstIndex(where: { $0 == nil }) {
+            imageSlots[availableIndex] = image
+        } else {
+            imageSlots.append(image)
+        }
+    }
+
+    private func compactImageSlots() {
+        imageSlots = placedImages.map { Optional.some($0) }
+    }
+
+    private func trimTrailingEmptySlots() {
+        imageSlots = trimmedImageSlots(imageSlots)
+    }
+
+    private func trimmedImageSlots(_ slots: [ImageFile?]) -> [ImageFile?] {
+        var trimmedSlots = slots
+        while let last = trimmedSlots.last, last == nil {
+            trimmedSlots.removeLast()
+        }
+        return trimmedSlots
+    }
+
+    private func ensureSlotExists(_ index: Int) {
+        guard index >= 0, imageSlots.count <= index else { return }
+
+        imageSlots.append(contentsOf: Array(repeating: nil, count: index - imageSlots.count + 1))
     }
 
     private func previewPDF() {
@@ -269,7 +484,7 @@ struct ContentView: View {
         do {
             let outputURL = try quickLookPreviewURL()
             try PDFLayoutGenerator.export(
-                imageURLs: images.map(\.url),
+                imageURLs: exportImageURLs,
                 settings: pdfExportSettings,
                 outputURL: outputURL
             )
@@ -301,7 +516,7 @@ struct ContentView: View {
     }
 
     private func exportPDF() {
-        guard !images.isEmpty else { return }
+        guard placedImageCount > 0 else { return }
 
         let savePanel = NSSavePanel()
         savePanel.allowedContentTypes = [.pdf]
@@ -316,7 +531,7 @@ struct ContentView: View {
 
         do {
             try PDFLayoutGenerator.export(
-                imageURLs: images.map(\.url),
+                imageURLs: exportImageURLs,
                 settings: pdfExportSettings,
                 outputURL: outputURL
             )

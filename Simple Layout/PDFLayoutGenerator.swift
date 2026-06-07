@@ -30,11 +30,11 @@ struct PDFExportSettings {
 
 enum PDFLayoutGenerator {
     static func export(
-        imageURLs: [URL],
+        imageURLs: [URL?],
         settings: PDFExportSettings,
         outputURL: URL
     ) throws {
-        guard !imageURLs.isEmpty else {
+        guard imageURLs.contains(where: { $0 != nil }) else {
             throw PDFLayoutError.noImages
         }
 
@@ -77,7 +77,7 @@ enum PDFLayoutGenerator {
     }
 
     private static func drawPage(
-        imageURLs: [URL],
+        imageURLs: [URL?],
         pageNumber: Int,
         settings: PDFExportSettings,
         context: CGContext,
@@ -134,6 +134,8 @@ enum PDFLayoutGenerator {
         }
 
         for (index, imageURL) in imageURLs.enumerated() {
+            guard let imageURL else { continue }
+
             let column = index % settings.columns
             let row = index / settings.columns
             let cellRect = CGRect(

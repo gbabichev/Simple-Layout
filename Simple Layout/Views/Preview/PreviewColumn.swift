@@ -12,7 +12,8 @@ struct PreviewColumn: View {
     let pageSize: CGSize
     let orientation: PageOrientation
     let cellSpacing: CGFloat
-    let imageURLs: [URL]
+    let imageSlots: [ImageFile?]
+    @Binding var arrangementMode: ImageArrangementMode
     let activePageIndex: Int
     let pageCount: Int
     let showsPageNumber: Bool
@@ -21,6 +22,9 @@ struct PreviewColumn: View {
     let pageSizeDescription: String
     let imageCount: Int
     let exportMessage: String?
+    let pageStartIndex: Int
+    let placeImage: (ImageDragPayload, Int) -> Void
+    let removeImage: (Int) -> Void
     let previousPage: () -> Void
     let nextPage: () -> Void
 
@@ -32,12 +36,17 @@ struct PreviewColumn: View {
                     pageSize: pageSize,
                     orientation: orientation,
                     cellSpacing: cellSpacing,
-                    imageURLs: imageURLs,
+                    imageSlots: imageSlots,
+                    pageStartIndex: pageStartIndex,
                     pageNumber: activePageIndex + 1,
                     showsPageNumber: showsPageNumber,
                     pageNumberPlacement: pageNumberPlacement,
-                    header: header
+                    header: header,
+                    placeImage: placeImage,
+                    removeImage: removeImage
                 )
+
+                arrangementControl
 
                 if pageCount > 1 {
                     PreviewPageControls(
@@ -57,6 +66,24 @@ struct PreviewColumn: View {
         }
         .frame(minWidth: 360, idealWidth: 460, maxWidth: 560)
         .background(Color(nsColor: .textBackgroundColor).opacity(0.45))
+    }
+
+    private var arrangementControl: some View {
+        HStack(spacing: 12) {
+            Label("Arrange", systemImage: "rectangle.3.group")
+                .foregroundStyle(.secondary)
+
+            Picker("Arrange", selection: $arrangementMode) {
+                ForEach(ImageArrangementMode.allCases) { mode in
+                    Text(mode.label).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 180)
+        }
+        .controlSize(.large)
+        .frame(maxWidth: .infinity, alignment: .center)
     }
 
     private var previewSummary: some View {

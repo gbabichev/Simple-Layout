@@ -19,6 +19,64 @@ struct ImageFile: Identifiable, Hashable {
     let url: URL
 }
 
+struct ImagePlacement: Identifiable {
+    let slotIndex: Int
+    let image: ImageFile
+
+    var id: ImageFile.ID {
+        image.id
+    }
+}
+
+enum ImageArrangementMode: String, CaseIterable, Identifiable {
+    case auto
+    case free
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .auto: "Auto"
+        case .free: "Free"
+        }
+    }
+}
+
+enum ImageDragOperation: String {
+    case move
+    case copy
+}
+
+struct ImageDragPayload {
+    let operation: ImageDragOperation
+    let imageID: ImageFile.ID
+
+    private static let prefix = "simple-layout-image"
+    private static let separator = "|"
+
+    var stringValue: String {
+        [Self.prefix, operation.rawValue, imageID.uuidString].joined(separator: Self.separator)
+    }
+
+    init(operation: ImageDragOperation, imageID: ImageFile.ID) {
+        self.operation = operation
+        self.imageID = imageID
+    }
+
+    init?(stringValue: String) {
+        let components = stringValue.components(separatedBy: Self.separator)
+        guard
+            components.count == 3,
+            components[0] == Self.prefix,
+            let operation = ImageDragOperation(rawValue: components[1]),
+            let imageID = ImageFile.ID(uuidString: components[2])
+        else { return nil }
+
+        self.operation = operation
+        self.imageID = imageID
+    }
+}
+
 struct HeaderSettings: Equatable {
     let text: String
     let fontFamily: HeaderFontFamily

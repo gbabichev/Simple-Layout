@@ -6,17 +6,21 @@
 //
 
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct LayoutPreview: View {
     let dimensions: GridDimensions
     let pageSize: CGSize
     let orientation: PageOrientation
     let cellSpacing: CGFloat
-    let imageURLs: [URL]
+    let imageSlots: [ImageFile?]
+    let pageStartIndex: Int
     let pageNumber: Int
     let showsPageNumber: Bool
     let pageNumberPlacement: PageNumberPlacement
     let header: HeaderSettings
+    let placeImage: (ImageDragPayload, Int) -> Void
+    let removeImage: (Int) -> Void
 
     private var previewAspectRatio: CGFloat {
         guard pageSize.height > 0 else { return 8.5 / 11.0 }
@@ -76,18 +80,13 @@ struct LayoutPreview: View {
                     spacing: previewCellSpacing
                 ) {
                     ForEach(0..<dimensions.capacity, id: \.self) { index in
-                        if imageURLs.indices.contains(index) {
-                            PreviewImageCell(url: imageURLs[index])
-                                .aspectRatio(1, contentMode: .fit)
-                        } else {
-                            RoundedRectangle(cornerRadius: 4)
-                                .fill(Color(nsColor: .controlBackgroundColor))
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 4)
-                                        .stroke(Color.black.opacity(0.08))
-                                }
-                                .aspectRatio(1, contentMode: .fit)
-                        }
+                        PreviewGridSlot(
+                            image: imageSlots.indices.contains(index) ? imageSlots[index] : nil,
+                            destinationIndex: pageStartIndex + index,
+                            placeImage: placeImage,
+                            removeImage: removeImage
+                        )
+                        .aspectRatio(1, contentMode: .fit)
                     }
                 }
             }
@@ -106,6 +105,81 @@ struct LayoutPreview: View {
         .aspectRatio(previewAspectRatio, contentMode: .fit)
         .frame(width: previewWidth)
         .frame(maxWidth: .infinity, alignment: .center)
+    }
+}
+
+private struct PreviewGridSlot: View {
+    let image: ImageFile?
+    let destinationIndex: Int
+    let placeImage: (ImageDragPayload, Int) -> Void
+    let removeImage: (Int) -> Void
+
+    @State private var isDropTargeted = false
+    @State private var isHovered = false
+
+    var body: some View {
+        ZStack {
+            if let image {
+                PreviewImageCell(url: image.url)
+                    .onDrag {
+                        let payload = ImageDragPayload(operation: .move, imageID: image.id)
+                        return NSItemProvider(object: payload.stringValue as NSString)
+                    }
+            } else {
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(Color(nsColor: .controlBackgroundColor))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 4)
+                            .stroke(Color.black.opacity(0.08))
+                }
+            }
+        }
+        .contentShape(Rectangle())
+        .overlay(alignment: .topTrailing) {
+            if image != nil && isHovered {
+                Button {
+                    removeImage(destinationIndex)
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 18, height: 18)
+                        .background(Color.black.opacity(0.72), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .padding(5)
+                .help("Remove image")
+            }
+        }
+        .overlay {
+            if isDropTargeted {
+                RoundedRectangle(cornerRadius: 5)
+                    .stroke(Color.accentColor, lineWidth: 2)
+            }
+        }
+        .onHover { isHovered = $0 }
+        .onDrop(of: [.text], isTargeted: $isDropTargeted) { providers in
+            handleDrop(providers)
+        }
+    }
+
+    private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
+        guard let provider = providers.first(where: { $0.canLoadObject(ofClass: NSString.self) }) else {
+            return false
+        }
+
+        provider.loadObject(ofClass: NSString.self) { object, _ in
+            guard
+                let item = object as? NSString,
+                let payload = ImageDragPayload(stringValue: item as String)
+            else { return }
+
+            DispatchQueue.main.async {
+                placeImage(payload, destinationIndex)
+            }
+        }
+
+        return true
     }
 }
 

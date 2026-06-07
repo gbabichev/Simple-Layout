@@ -8,14 +8,16 @@
 import SwiftUI
 
 struct ImageSidebarView: View {
-    let images: [ImageFile]
+    let placements: [ImagePlacement]
+    let canMoveUp: (Int) -> Bool
+    let canMoveDown: (Int) -> Bool
     let moveUp: (Int) -> Void
     let moveDown: (Int) -> Void
     let remove: (Int) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            if images.isEmpty {
+            if placements.isEmpty {
                 ContentUnavailableView(
                     "No Images",
                     systemImage: "photo.on.rectangle.angled"
@@ -23,15 +25,15 @@ struct ImageSidebarView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List {
-                    ForEach(Array(images.enumerated()), id: \.element.id) { index, image in
+                    ForEach(placements) { placement in
                         ImageRow(
-                            image: image,
-                            index: index,
-                            canMoveUp: index > 0,
-                            canMoveDown: index < images.count - 1,
-                            moveUp: { moveUp(index) },
-                            moveDown: { moveDown(index) },
-                            remove: { remove(index) }
+                            image: placement.image,
+                            slotIndex: placement.slotIndex,
+                            canMoveUp: canMoveUp(placement.slotIndex),
+                            canMoveDown: canMoveDown(placement.slotIndex),
+                            moveUp: { moveUp(placement.slotIndex) },
+                            moveDown: { moveDown(placement.slotIndex) },
+                            remove: { remove(placement.slotIndex) }
                         )
                         .listRowBackground(Color.clear)
                     }
@@ -44,7 +46,7 @@ struct ImageSidebarView: View {
             Divider()
 
             HStack {
-                Text("\(images.count) selected")
+                Text("\(placements.count) selected")
                     .foregroundStyle(.secondary)
 
                 Spacer()
