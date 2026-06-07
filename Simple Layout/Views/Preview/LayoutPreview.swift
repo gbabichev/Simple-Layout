@@ -55,39 +55,43 @@ struct LayoutPreview: View {
     }
 
     var body: some View {
-        ZStack(alignment: .top) {
+        ZStack {
             RoundedRectangle(cornerRadius: 8)
                 .fill(Color.white)
                 .shadow(color: .black.opacity(0.12), radius: 14, y: 6)
 
-            VStack(spacing: 10) {
-                if header.hasText {
-                    Text(header.trimmedText)
-                        .font(.system(
-                            size: headerPreviewFontSize,
-                            weight: header.fontWeight.swiftUIFontWeight,
-                            design: header.fontFamily.swiftUIFontDesign
-                        ))
-                        .foregroundStyle(.black)
-                        .multilineTextAlignment(header.alignment.swiftUITextAlignment)
-                        .lineLimit(4)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: header.alignment.swiftUIFrameAlignment)
+            GeometryReader { proxy in
+                let layout = previewLayout(in: proxy.size)
 
-                    if header.showsRule {
-                        Divider()
-                            .overlay(Color.black)
+                ZStack(alignment: .topLeading) {
+                    if let headerRect = layout.headerRect {
+                        Text(header.trimmedText)
+                            .font(.system(
+                                size: headerPreviewFontSize,
+                                weight: header.fontWeight.swiftUIFontWeight,
+                                design: header.fontFamily.swiftUIFontDesign
+                            ))
+                            .foregroundStyle(.black)
+                            .multilineTextAlignment(header.alignment.swiftUITextAlignment)
+                            .lineLimit(4)
+                            .frame(
+                                width: headerRect.width,
+                                height: headerRect.height,
+                                alignment: header.alignment.swiftUIFrameAlignment
+                            )
+                            .position(x: headerRect.midX, y: headerRect.midY)
+
+                        if let ruleY = layout.headerRuleY {
+                            Rectangle()
+                                .fill(Color.black)
+                                .frame(width: headerRect.width, height: max(0.5, previewScale))
+                                .position(x: headerRect.midX, y: ruleY)
+                        }
                     }
-                }
 
-                LazyVGrid(
-                    columns: Array(
-                        repeating: GridItem(.flexible(), spacing: previewCellSpacing),
-                        count: dimensions.columns
-                    ),
-                    spacing: previewCellSpacing
-                ) {
                     ForEach(0..<dimensions.capacity, id: \.self) { index in
+                        let slotRect = cellRect(at: index, in: layout)
+
                         PreviewGridSlot(
                             image: imageSlots.indices.contains(index) ? imageSlots[index] : nil,
                             destinationIndex: pageStartIndex + index,
@@ -97,11 +101,13 @@ struct LayoutPreview: View {
                             removeImage: removeImage,
                             editNote: editNote
                         )
-                        .aspectRatio(1, contentMode: .fit)
+                        .frame(width: slotRect.width, height: slotRect.height)
+                        .position(x: slotRect.midX, y: slotRect.midY)
                     }
                 }
+                .frame(width: proxy.size.width, height: proxy.size.height)
             }
-            .padding(18)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
         }
         .overlay(alignment: pageNumberPlacement.swiftUIAlignment) {
             if showsPageNumber {
@@ -117,6 +123,82 @@ struct LayoutPreview: View {
         .frame(width: previewWidth)
         .frame(maxWidth: .infinity, alignment: .center)
     }
+
+    private func previewLayout(in size: CGSize) -> PreviewPageLayout {
+        let margin = max(36 * previewScale, 12)
+        let contentWidth = max(size.width - margin * 2, 1)
+        var gridMinY = margin
+        var headerRect: CGRect?
+        var headerRuleY: CGFloat?
+
+        if header.hasText {
+            let headerHeight = estimatedHeaderHeight(width: contentWidth)
+            headerRect = CGRect(
+                x: margin,
+                y: margin,
+                width: contentWidth,
+                height: headerHeight
+            )
+            if header.showsRule {
+                headerRuleY = margin + headerHeight + max(8 * previewScale, 4)
+            }
+            gridMinY = margin + headerHeight + max(16 * previewScale, 6)
+        }
+
+        let gridRect = CGRect(
+            x: margin,
+            y: gridMinY,
+            width: contentWidth,
+            height: max(size.height - gridMinY - margin, 1)
+        )
+        let columns = max(dimensions.columns, 1)
+        let rows = max(dimensions.rows, 1)
+        let totalHorizontalSpacing = CGFloat(columns - 1) * previewCellSpacing
+        let totalVerticalSpacing = CGFloat(rows - 1) * previewCellSpacing
+        let cellWidth = max((gridRect.width - totalHorizontalSpacing) / CGFloat(columns), 1)
+        let cellHeight = max((gridRect.height - totalVerticalSpacing) / CGFloat(rows), 1)
+
+        return PreviewPageLayout(
+            gridRect: gridRect,
+            headerRect: headerRect,
+            headerRuleY: headerRuleY,
+            columns: columns,
+            rows: rows,
+            cellWidth: cellWidth,
+            cellHeight: cellHeight,
+            cellSpacing: previewCellSpacing
+        )
+    }
+
+    private func estimatedHeaderHeight(width: CGFloat) -> CGFloat {
+        let explicitLines = header.trimmedText.components(separatedBy: .newlines).count
+        let lineCount = min(max(explicitLines, 1), 4)
+        let textHeight = headerPreviewFontSize * CGFloat(lineCount) * 1.25
+        return max(40 * previewScale, ceil(textHeight) + 10 * previewScale)
+    }
+
+    private func cellRect(at index: Int, in layout: PreviewPageLayout) -> CGRect {
+        let column = index % layout.columns
+        let row = index / layout.columns
+
+        return CGRect(
+            x: layout.gridRect.minX + CGFloat(column) * (layout.cellWidth + layout.cellSpacing),
+            y: layout.gridRect.minY + CGFloat(row) * (layout.cellHeight + layout.cellSpacing),
+            width: layout.cellWidth,
+            height: layout.cellHeight
+        )
+    }
+}
+
+private struct PreviewPageLayout {
+    let gridRect: CGRect
+    let headerRect: CGRect?
+    let headerRuleY: CGFloat?
+    let columns: Int
+    let rows: Int
+    let cellWidth: CGFloat
+    let cellHeight: CGFloat
+    let cellSpacing: CGFloat
 }
 
 private struct PreviewGridSlot: View {
