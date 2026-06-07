@@ -10,6 +10,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ContentView: View {
+    @EnvironmentObject private var aboutController: AboutOverlayController
+    @EnvironmentObject private var updateCenter: AppUpdateCenter
     @StateObject private var quickLookPreviewer = QuickLookPreviewer()
 
     @State private var imageSlots: [ImageFile?] = []
@@ -245,6 +247,20 @@ struct ContentView: View {
                     noteEditor = nil
                 }
             )
+        }
+        .overlay {
+            if aboutController.isPresented {
+                AboutOverlayView(isPresented: $aboutController.isPresented)
+            }
+        }
+        .overlay {
+            if let update = updateCenter.availableUpdate {
+                UpdateAvailableOverlayView(
+                    update: update,
+                    onLater: { updateCenter.dismissAvailableUpdate() },
+                    onDownload: { updateCenter.openAvailableUpdateDownloadPage() }
+                )
+            }
         }
     }
 

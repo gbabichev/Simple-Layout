@@ -9,9 +9,42 @@ import SwiftUI
 
 @main
 struct Simple_LayoutApp: App {
+    @StateObject private var aboutController = AboutOverlayController()
+    @StateObject private var updateCenter = AppUpdateCenter.shared
+
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .environmentObject(aboutController)
+                .environmentObject(updateCenter)
+        }
+        .commands {
+            SimpleLayoutCommands(
+                aboutController: aboutController,
+                updateCenter: updateCenter
+            )
+        }
+    }
+}
+
+private struct SimpleLayoutCommands: Commands {
+    @ObservedObject var aboutController: AboutOverlayController
+    @ObservedObject var updateCenter: AppUpdateCenter
+
+    var body: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button {
+                aboutController.present()
+            } label: {
+                Label("About Simple Layout", systemImage: "info.circle")
+            }
+
+            Button {
+                updateCenter.checkForUpdates(trigger: .manual)
+            } label: {
+                Label("Check for Updates…", systemImage: "arrow.triangle.2.circlepath.circle")
+            }
+            .disabled(updateCenter.isChecking)
         }
     }
 }
