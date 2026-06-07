@@ -24,6 +24,10 @@ struct InspectorColumn: View {
     @Binding var headerFontSize: Double
     @Binding var headerAlignment: HeaderAlignment
     @Binding var showsHeaderRule: Bool
+    @Binding var noteFontFamily: HeaderFontFamily
+    @Binding var noteFontWeight: HeaderFontWeight
+    @Binding var noteFontSize: Double
+    @Binding var noteAlignment: HeaderAlignment
 
     let pageSizeDescription: String
 
@@ -59,6 +63,15 @@ struct InspectorColumn: View {
                         headerFontSize: $headerFontSize,
                         headerAlignment: $headerAlignment,
                         showsHeaderRule: $showsHeaderRule
+                    )
+                }
+
+                ToolSection("Notes", systemImage: "note.text") {
+                    NoteControls(
+                        noteFontFamily: $noteFontFamily,
+                        noteFontWeight: $noteFontWeight,
+                        noteFontSize: $noteFontSize,
+                        noteAlignment: $noteAlignment
                     )
                 }
             }

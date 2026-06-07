@@ -19,8 +19,10 @@ struct LayoutPreview: View {
     let showsPageNumber: Bool
     let pageNumberPlacement: PageNumberPlacement
     let header: HeaderSettings
+    let note: NoteSettings
     let placeImage: (ImageDragPayload, Int) -> Void
     let removeImage: (Int) -> Void
+    let editNote: (Int) -> Void
 
     private var previewAspectRatio: CGFloat {
         guard pageSize.height > 0 else { return 8.5 / 11.0 }
@@ -44,6 +46,10 @@ struct LayoutPreview: View {
         max(9 * previewScale, 5)
     }
 
+    private var notePreviewFontSize: CGFloat {
+        max(note.clampedFontSize * previewScale, 6)
+    }
+
     private var previewCellSpacing: CGFloat {
         max(cellSpacing * previewScale, 0)
     }
@@ -62,6 +68,7 @@ struct LayoutPreview: View {
                             weight: header.fontWeight.swiftUIFontWeight,
                             design: header.fontFamily.swiftUIFontDesign
                         ))
+                        .foregroundStyle(.black)
                         .multilineTextAlignment(header.alignment.swiftUITextAlignment)
                         .lineLimit(4)
                         .fixedSize(horizontal: false, vertical: true)
@@ -69,6 +76,7 @@ struct LayoutPreview: View {
 
                     if header.showsRule {
                         Divider()
+                            .overlay(Color.black)
                     }
                 }
 
@@ -83,8 +91,11 @@ struct LayoutPreview: View {
                         PreviewGridSlot(
                             image: imageSlots.indices.contains(index) ? imageSlots[index] : nil,
                             destinationIndex: pageStartIndex + index,
+                            note: note,
+                            noteFontSize: notePreviewFontSize,
                             placeImage: placeImage,
-                            removeImage: removeImage
+                            removeImage: removeImage,
+                            editNote: editNote
                         )
                         .aspectRatio(1, contentMode: .fit)
                     }
@@ -111,8 +122,11 @@ struct LayoutPreview: View {
 private struct PreviewGridSlot: View {
     let image: ImageFile?
     let destinationIndex: Int
+    let note: NoteSettings
+    let noteFontSize: CGFloat
     let placeImage: (ImageDragPayload, Int) -> Void
     let removeImage: (Int) -> Void
+    let editNote: (Int) -> Void
 
     @State private var isDropTargeted = false
     @State private var isHovered = false
@@ -120,14 +134,18 @@ private struct PreviewGridSlot: View {
     var body: some View {
         ZStack {
             if let image {
-                PreviewImageCell(url: image.url)
+                PreviewImageCell(
+                    image: image,
+                    note: note,
+                    noteFontSize: noteFontSize
+                )
                     .onDrag {
                         let payload = ImageDragPayload(operation: .move, imageID: image.id)
                         return NSItemProvider(object: payload.stringValue as NSString)
                     }
             } else {
                 RoundedRectangle(cornerRadius: 4)
-                    .fill(Color(nsColor: .controlBackgroundColor))
+                    .fill(Color.white)
                     .overlay {
                         RoundedRectangle(cornerRadius: 4)
                             .stroke(Color.black.opacity(0.08))
@@ -135,20 +153,36 @@ private struct PreviewGridSlot: View {
             }
         }
         .contentShape(Rectangle())
-        .overlay(alignment: .topTrailing) {
+        .overlay(alignment: .top) {
             if image != nil && isHovered {
-                Button {
-                    removeImage(destinationIndex)
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 18, height: 18)
-                        .background(Color.black.opacity(0.72), in: Circle())
+                HStack {
+                    Button {
+                        editNote(destinationIndex)
+                    } label: {
+                        Image(systemName: image?.hasNote == true ? "pencil" : "note.text")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 18, height: 18)
+                            .background(Color.black.opacity(0.72), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(image?.hasNote == true ? "Edit note" : "Add note")
+
+                    Spacer()
+
+                    Button {
+                        removeImage(destinationIndex)
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 18, height: 18)
+                            .background(Color.black.opacity(0.72), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Remove image")
                 }
-                .buttonStyle(.plain)
                 .padding(5)
-                .help("Remove image")
             }
         }
         .overlay {
@@ -158,6 +192,11 @@ private struct PreviewGridSlot: View {
             }
         }
         .onHover { isHovered = $0 }
+        .onTapGesture(count: 2) {
+            guard image != nil else { return }
+
+            editNote(destinationIndex)
+        }
         .onDrop(of: [.text], isTargeted: $isDropTargeted) { providers in
             handleDrop(providers)
         }
@@ -184,21 +223,43 @@ private struct PreviewGridSlot: View {
 }
 
 private struct PreviewImageCell: View {
-    let url: URL
+    let image: ImageFile
+    let note: NoteSettings
+    let noteFontSize: CGFloat
 
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 4)
                 .fill(Color.white)
 
-            if let image = loadImage() {
-                Image(nsImage: image)
+            if let loadedImage = loadImage() {
+                Image(nsImage: loadedImage)
                     .resizable()
                     .scaledToFit()
                     .padding(3)
             } else {
                 Image(systemName: "photo")
                     .foregroundStyle(.secondary)
+            }
+
+            if image.hasNote {
+                VStack(spacing: 0) {
+                    Text(image.trimmedNote)
+                        .font(.system(
+                            size: noteFontSize,
+                            weight: note.fontWeight.swiftUIFontWeight,
+                            design: note.fontFamily.swiftUIFontDesign
+                        ))
+                        .foregroundStyle(.black)
+                        .lineLimit(3)
+                        .multilineTextAlignment(note.alignment.swiftUITextAlignment)
+                        .frame(maxWidth: .infinity, alignment: note.alignment.swiftUIFrameAlignment)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 3)
+
+                    Spacer(minLength: 0)
+                }
+                .allowsHitTesting(false)
             }
         }
         .overlay {
@@ -209,13 +270,13 @@ private struct PreviewImageCell: View {
     }
 
     private func loadImage() -> NSImage? {
-        let accessed = url.startAccessingSecurityScopedResource()
+        let accessed = image.url.startAccessingSecurityScopedResource()
         defer {
             if accessed {
-                url.stopAccessingSecurityScopedResource()
+                image.url.stopAccessingSecurityScopedResource()
             }
         }
 
-        return NSImage(contentsOf: url)
+        return NSImage(contentsOf: image.url)
     }
 }

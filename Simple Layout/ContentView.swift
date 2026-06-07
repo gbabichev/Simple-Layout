@@ -30,11 +30,16 @@ struct ContentView: View {
     @State private var headerFontSize = 18.0
     @State private var headerAlignment: HeaderAlignment = .center
     @State private var showsHeaderRule = true
+    @State private var noteFontFamily: HeaderFontFamily = .system
+    @State private var noteFontWeight: HeaderFontWeight = .semibold
+    @State private var noteFontSize = 10.0
+    @State private var noteAlignment: HeaderAlignment = .center
     @State private var exportMessage: String?
     @State private var alert: AppAlert?
     @State private var isExporting = false
     @State private var isGeneratingPreview = false
     @State private var previewPageIndex = 0
+    @State private var noteEditor: ImageNoteEditorState?
 
     private var gridDimensions: GridDimensions {
         selectedGrid.dimensions(customColumns: customColumns, customRows: customRows)
@@ -58,6 +63,15 @@ struct ContentView: View {
             fontSize: headerFontSize,
             alignment: headerAlignment,
             showsRule: showsHeaderRule
+        )
+    }
+
+    private var noteSettings: NoteSettings {
+        NoteSettings(
+            fontFamily: noteFontFamily,
+            fontWeight: noteFontWeight,
+            fontSize: noteFontSize,
+            alignment: noteAlignment
         )
     }
 
@@ -103,12 +117,16 @@ struct ContentView: View {
         }
     }
 
-    private var exportImageURLs: [URL?] {
+    private var exportImageSlots: [PDFImageSlot?] {
         switch arrangementMode {
         case .auto:
-            return placedImages.map { Optional.some($0.url) }
+            return placedImages.map { image in
+                PDFImageSlot(url: image.url, note: image.note)
+            }
         case .free:
-            return trimmedImageSlots(imageSlots).map { $0?.url }
+            return trimmedImageSlots(imageSlots).map { image in
+                image.map { PDFImageSlot(url: $0.url, note: $0.note) }
+            }
         }
     }
 
@@ -142,7 +160,8 @@ struct ContentView: View {
             cellSpacing: CGFloat(imageTilePadding),
             showsPageNumbers: showsPageNumbers,
             pageNumberPlacement: pageNumberPlacement,
-            header: headerSettings
+            header: headerSettings,
+            note: noteSettings
         )
     }
 
@@ -211,6 +230,22 @@ struct ContentView: View {
                 dismissButton: .default(Text("OK"))
             )
         }
+        .sheet(item: $noteEditor) { editor in
+            ImageNoteEditorSheet(
+                initialNote: editor.initialNote,
+                save: { note in
+                    updateNote(note, at: editor.slotIndex)
+                    noteEditor = nil
+                },
+                remove: {
+                    updateNote("", at: editor.slotIndex)
+                    noteEditor = nil
+                },
+                cancel: {
+                    noteEditor = nil
+                }
+            )
+        }
     }
 
     private var settingsView: some View {
@@ -227,12 +262,14 @@ struct ContentView: View {
                 showsPageNumber: showsPageNumbers,
                 pageNumberPlacement: pageNumberPlacement,
                 header: headerSettings,
+                note: noteSettings,
                 pageSizeDescription: pageSizeDescription,
                 imageCount: placedImageCount,
                 exportMessage: exportMessage,
                 pageStartIndex: activePreviewPageStartIndex,
                 placeImage: placeImage,
                 removeImage: removeImage,
+                editNote: editNote,
                 previousPage: {
                     previewPageIndex = max(activePreviewPageIndex - 1, 0)
                 },
@@ -260,6 +297,10 @@ struct ContentView: View {
                 headerFontSize: $headerFontSize,
                 headerAlignment: $headerAlignment,
                 showsHeaderRule: $showsHeaderRule,
+                noteFontFamily: $noteFontFamily,
+                noteFontWeight: $noteFontWeight,
+                noteFontSize: $noteFontSize,
+                noteAlignment: $noteAlignment,
                 pageSizeDescription: pageSizeDescription
             )
         }
@@ -287,7 +328,7 @@ struct ContentView: View {
 
         guard panel.runModal() == .OK else { return }
 
-        let newImages = panel.urls.map(ImageFile.init(url:))
+        let newImages = panel.urls.map { ImageFile(url: $0) }
         switch arrangementMode {
         case .auto:
             imageSlots.append(contentsOf: newImages.map { Optional.some($0) })
@@ -397,7 +438,7 @@ struct ContentView: View {
     private func copyAutoArrangedImage(_ image: ImageFile, to destination: Int) {
         var packedImages = placedImages
         let safeDestination = min(max(destination, 0), packedImages.count)
-        packedImages.insert(ImageFile(url: image.url), at: safeDestination)
+        packedImages.insert(ImageFile(url: image.url, note: image.note), at: safeDestination)
         imageSlots = packedImages.map { Optional.some($0) }
         exportMessage = nil
         previewPageIndex = activePreviewPageIndex
@@ -407,7 +448,7 @@ struct ContentView: View {
         guard destination >= 0 else { return }
 
         ensureSlotExists(destination)
-        let copiedImage = ImageFile(url: image.url)
+        let copiedImage = ImageFile(url: image.url, note: image.note)
         if imageSlots[destination] == nil {
             imageSlots[destination] = copiedImage
         } else {
@@ -415,6 +456,20 @@ struct ContentView: View {
         }
         exportMessage = nil
         previewPageIndex = activePreviewPageIndex
+    }
+
+    private func editNote(at index: Int) {
+        guard imageSlots.indices.contains(index), let image = imageSlots[index] else { return }
+
+        noteEditor = ImageNoteEditorState(slotIndex: index, initialNote: image.note)
+    }
+
+    private func updateNote(_ note: String, at index: Int) {
+        guard imageSlots.indices.contains(index), var image = imageSlots[index] else { return }
+
+        image.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        imageSlots[index] = image
+        exportMessage = nil
     }
 
     private func removeImage(at index: Int) {
@@ -484,7 +539,7 @@ struct ContentView: View {
         do {
             let outputURL = try quickLookPreviewURL()
             try PDFLayoutGenerator.export(
-                imageURLs: exportImageURLs,
+                imageSlots: exportImageSlots,
                 settings: pdfExportSettings,
                 outputURL: outputURL
             )
@@ -531,7 +586,7 @@ struct ContentView: View {
 
         do {
             try PDFLayoutGenerator.export(
-                imageURLs: exportImageURLs,
+                imageSlots: exportImageSlots,
                 settings: pdfExportSettings,
                 outputURL: outputURL
             )

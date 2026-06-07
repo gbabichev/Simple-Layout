@@ -17,6 +17,20 @@ struct AppAlert: Identifiable {
 struct ImageFile: Identifiable, Hashable {
     let id = UUID()
     let url: URL
+    var note = ""
+
+    init(url: URL, note: String = "") {
+        self.url = url
+        self.note = note
+    }
+
+    var trimmedNote: String {
+        note.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var hasNote: Bool {
+        !trimmedNote.isEmpty
+    }
 }
 
 struct ImagePlacement: Identifiable {
@@ -25,6 +39,33 @@ struct ImagePlacement: Identifiable {
 
     var id: ImageFile.ID {
         image.id
+    }
+}
+
+struct ImageNoteEditorState: Identifiable {
+    let slotIndex: Int
+    let initialNote: String
+
+    var id: Int {
+        slotIndex
+    }
+}
+
+struct PDFImageSlot {
+    let url: URL
+    let note: String
+
+    init(url: URL, note: String = "") {
+        self.url = url
+        self.note = note
+    }
+
+    var trimmedNote: String {
+        note.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var hasNote: Bool {
+        !trimmedNote.isEmpty
     }
 }
 
@@ -95,6 +136,17 @@ struct HeaderSettings: Equatable {
 
     var clampedFontSize: CGFloat {
         CGFloat(min(max(fontSize, 8), 72))
+    }
+}
+
+struct NoteSettings: Equatable {
+    let fontFamily: HeaderFontFamily
+    let fontWeight: HeaderFontWeight
+    let fontSize: Double
+    let alignment: HeaderAlignment
+
+    var clampedFontSize: CGFloat {
+        CGFloat(min(max(fontSize, 6), 36))
     }
 }
 

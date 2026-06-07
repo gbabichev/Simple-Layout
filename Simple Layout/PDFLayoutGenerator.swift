@@ -17,11 +17,15 @@ struct PDFExportSettings {
     let showsPageNumbers: Bool
     let pageNumberPlacement: PageNumberPlacement
     let header: HeaderSettings
+    let note: NoteSettings
 
     let margin: CGFloat = 36
     let minimumHeaderHeight: CGFloat = 40
     let headerSpacing: CGFloat = 16
     let pageNumberFontSize: CGFloat = 9
+    let imageTilePadding: CGFloat = 6
+    let imageNoteHorizontalPadding: CGFloat = 8
+    let imageNoteVerticalPadding: CGFloat = 6
 
     var capacity: Int {
         columns * rows
@@ -30,11 +34,11 @@ struct PDFExportSettings {
 
 enum PDFLayoutGenerator {
     static func export(
-        imageURLs: [URL?],
+        imageSlots: [PDFImageSlot?],
         settings: PDFExportSettings,
         outputURL: URL
     ) throws {
-        guard imageURLs.contains(where: { $0 != nil }) else {
+        guard imageSlots.contains(where: { $0 != nil }) else {
             throw PDFLayoutError.noImages
         }
 
@@ -62,11 +66,11 @@ enum PDFLayoutGenerator {
             context.closePDF()
         }
 
-        for (pageIndex, pageImageURLs) in imageURLs.chunked(into: settings.capacity).enumerated() {
+        for (pageIndex, pageImageSlots) in imageSlots.chunked(into: settings.capacity).enumerated() {
             context.beginPDFPage(nil)
             drawPageBackground(in: context, pageRect: mediaBox)
             try drawPage(
-                imageURLs: pageImageURLs,
+                imageSlots: pageImageSlots,
                 pageNumber: pageIndex + 1,
                 settings: settings,
                 context: context,
@@ -77,7 +81,7 @@ enum PDFLayoutGenerator {
     }
 
     private static func drawPage(
-        imageURLs: [URL?],
+        imageSlots: [PDFImageSlot?],
         pageNumber: Int,
         settings: PDFExportSettings,
         context: CGContext,
@@ -133,8 +137,8 @@ enum PDFLayoutGenerator {
             throw PDFLayoutError.pageTooSmall
         }
 
-        for (index, imageURL) in imageURLs.enumerated() {
-            guard let imageURL else { continue }
+        for (index, imageSlot) in imageSlots.enumerated() {
+            guard let imageSlot else { continue }
 
             let column = index % settings.columns
             let row = index / settings.columns
@@ -145,7 +149,11 @@ enum PDFLayoutGenerator {
                 height: cellHeight
             )
 
-            try drawImage(at: imageURL, in: cellRect)
+            let imageRect = cellRect.insetBy(dx: settings.imageTilePadding, dy: settings.imageTilePadding)
+            try drawImage(at: imageSlot.url, in: imageRect)
+            if imageSlot.hasNote {
+                drawImageNote(imageSlot.trimmedNote, in: cellRect, settings: settings)
+            }
         }
 
         if settings.showsPageNumbers {
@@ -165,7 +173,7 @@ enum PDFLayoutGenerator {
 
         return [
             .font: font(for: header),
-            .foregroundColor: NSColor.labelColor,
+            .foregroundColor: NSColor.black,
             .paragraphStyle: paragraphStyle
         ]
     }
@@ -179,6 +187,22 @@ enum PDFLayoutGenerator {
         guard
             let descriptor = baseFont.fontDescriptor.withDesign(header.fontFamily.nsFontDesign),
             let font = NSFont(descriptor: descriptor, size: header.clampedFontSize)
+        else {
+            return baseFont
+        }
+
+        return font
+    }
+
+    private static func font(for note: NoteSettings) -> NSFont {
+        let baseFont = NSFont.systemFont(
+            ofSize: note.clampedFontSize,
+            weight: note.fontWeight.nsFontWeight
+        )
+
+        guard
+            let descriptor = baseFont.fontDescriptor.withDesign(note.fontFamily.nsFontDesign),
+            let font = NSFont(descriptor: descriptor, size: note.clampedFontSize)
         else {
             return baseFont
         }
@@ -222,7 +246,7 @@ enum PDFLayoutGenerator {
     }
 
     private static func drawHeaderRule(under rect: CGRect, pageRect: CGRect, margin: CGFloat) {
-        NSColor.separatorColor.setStroke()
+        NSColor.black.setStroke()
         let rule = NSBezierPath()
         rule.lineWidth = 0.5
         rule.move(to: CGPoint(x: margin, y: rect.minY - 8))
@@ -254,6 +278,37 @@ enum PDFLayoutGenerator {
         )
 
         attributedPageNumber.draw(with: drawRect, options: [.usesLineFragmentOrigin, .usesFontLeading])
+    }
+
+    private static func drawImageNote(
+        _ note: String,
+        in cellRect: CGRect,
+        settings: PDFExportSettings
+    ) {
+        let paragraphStyle = NSMutableParagraphStyle()
+        paragraphStyle.alignment = settings.note.alignment.nsTextAlignment
+        paragraphStyle.lineBreakMode = .byWordWrapping
+
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: font(for: settings.note),
+            .foregroundColor: NSColor.black,
+            .paragraphStyle: paragraphStyle
+        ]
+        let attributedNote = NSAttributedString(string: note, attributes: attributes)
+        let maxTextWidth = max(cellRect.width - settings.imageNoteHorizontalPadding * 2, 1)
+        let textBounds = attributedNote.boundingRect(
+            with: CGSize(width: maxTextWidth, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading]
+        )
+        let textHeight = min(ceil(textBounds.height) + 2, max(cellRect.height * 0.35, 1))
+
+        let drawRect = CGRect(
+            x: cellRect.minX + settings.imageNoteHorizontalPadding,
+            y: cellRect.maxY - textHeight - settings.imageNoteVerticalPadding,
+            width: maxTextWidth,
+            height: textHeight
+        )
+        attributedNote.draw(with: drawRect, options: [.usesLineFragmentOrigin, .usesFontLeading])
     }
 
     private static func drawImage(at imageURL: URL, in cellRect: CGRect) throws {

@@ -19,12 +19,14 @@ struct PreviewColumn: View {
     let showsPageNumber: Bool
     let pageNumberPlacement: PageNumberPlacement
     let header: HeaderSettings
+    let note: NoteSettings
     let pageSizeDescription: String
     let imageCount: Int
     let exportMessage: String?
     let pageStartIndex: Int
     let placeImage: (ImageDragPayload, Int) -> Void
     let removeImage: (Int) -> Void
+    let editNote: (Int) -> Void
     let previousPage: () -> Void
     let nextPage: () -> Void
 
@@ -42,8 +44,10 @@ struct PreviewColumn: View {
                     showsPageNumber: showsPageNumber,
                     pageNumberPlacement: pageNumberPlacement,
                     header: header,
+                    note: note,
                     placeImage: placeImage,
-                    removeImage: removeImage
+                    removeImage: removeImage,
+                    editNote: editNote
                 )
 
                 arrangementControl
