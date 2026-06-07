@@ -31,16 +31,20 @@ struct ImageNoteEditorSheet: View {
             Text("Image Note")
                 .font(.headline)
 
-            TextEditor(text: $note)
-                .font(.body)
-                .scrollContentBackground(.hidden)
-                .background(Color(nsColor: .textBackgroundColor))
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 6)
-                        .stroke(Color.secondary.opacity(0.25))
-                }
-                .frame(height: 96)
+            ZStack(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(Color(nsColor: .textBackgroundColor).opacity(0.65))
+
+                TextEditor(text: $note)
+                    .font(.body)
+                    .scrollContentBackground(.hidden)
+                    .padding(4)
+            }
+            .frame(height: 96)
+            .overlay {
+                RoundedRectangle(cornerRadius: 6)
+                    .stroke(Color.secondary.opacity(0.28))
+            }
 
             HStack {
                 Button("Remove Note", role: .destructive) {
