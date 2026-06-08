@@ -46,6 +46,11 @@ struct ContentView: View {
     @State private var exportDocument = PDFExportDocument()
     @State private var layoutProjectDocument = LayoutProjectDocument()
     @State private var isExporting = false
+    @State private var pdfGenerationTask: Task<Void, Never>?
+    @State private var pdfGenerationProgress: PDFExportProgress?
+    @State private var pdfProgressTitle = "Exporting PDF"
+    @State private var isShowingPDFProgress = false
+    @State private var pdfProgressDelayTask: Task<Void, Never>?
     @State private var isPresentingFileExporter = false
     @State private var isPresentingProjectExporter = false
     @State private var isPresentingProjectImporter = false
@@ -378,6 +383,15 @@ struct ContentView: View {
                     update: update,
                     onLater: { updateCenter.dismissAvailableUpdate() },
                     onDownload: { updateCenter.openAvailableUpdateDownloadPage() }
+                )
+            }
+        }
+        .overlay {
+            if isShowingPDFProgress, let pdfGenerationProgress {
+                PDFProgressOverlay(
+                    title: pdfProgressTitle,
+                    progress: pdfGenerationProgress,
+                    cancel: cancelPDFGeneration
                 )
             }
         }
@@ -834,22 +848,43 @@ struct ContentView: View {
         guard canGeneratePDF else { return }
 
         isGeneratingPreview = true
-        defer { isGeneratingPreview = false }
 
-        do {
-            let outputURL = try quickLookPreviewURL()
-            try PDFLayoutGenerator.export(
-                imageSlots: exportImageSlots,
-                settings: pdfExportSettings,
-                outputURL: outputURL
-            )
-            quickLookPreviewer.preview(url: outputURL)
-        } catch {
-            alert = AppAlert(
-                title: "Preview Failed",
-                message: error.localizedDescription
-            )
+        let imageSlots = exportImageSlots
+        let settings = pdfExportSettings
+
+        let task = Task { @MainActor in
+            defer { finishPDFProgress() }
+
+            do {
+                let outputURL = try quickLookPreviewURL()
+                startPDFProgressDelay(title: "Preparing Preview")
+
+                for try await event in pdfGenerationEvents(
+                    imageSlots: imageSlots,
+                    settings: settings,
+                    outputURL: outputURL,
+                    includesOutputData: false
+                ) {
+                    try Task.checkCancellation()
+
+                    switch event {
+                    case .progress(let progress):
+                        pdfGenerationProgress = progress
+                    case .finished:
+                        quickLookPreviewer.preview(url: outputURL)
+                    }
+                }
+            } catch is CancellationError {
+                exportMessage = nil
+            } catch {
+                alert = AppAlert(
+                    title: "Preview Failed",
+                    message: error.localizedDescription
+                )
+            }
         }
+
+        pdfGenerationTask = task
     }
 
     private func quickLookPreviewURL() throws -> URL {
@@ -874,23 +909,102 @@ struct ContentView: View {
         guard canGeneratePDF else { return }
 
         isExporting = true
-        defer { isExporting = false }
 
-        do {
-            let outputURL = try temporaryExportURL()
-            try PDFLayoutGenerator.export(
-                imageSlots: exportImageSlots,
-                settings: pdfExportSettings,
-                outputURL: outputURL
-            )
-            exportDocument = PDFExportDocument(data: try Data(contentsOf: outputURL))
-            isPresentingFileExporter = true
-        } catch {
-            alert = AppAlert(
-                title: "Export Failed",
-                message: error.localizedDescription
-            )
+        let imageSlots = exportImageSlots
+        let settings = pdfExportSettings
+
+        let task = Task { @MainActor in
+            defer { finishPDFProgress() }
+
+            do {
+                let outputURL = try temporaryExportURL()
+                startPDFProgressDelay(title: "Exporting PDF")
+
+                for try await event in pdfGenerationEvents(
+                    imageSlots: imageSlots,
+                    settings: settings,
+                    outputURL: outputURL,
+                    includesOutputData: true
+                ) {
+                    try Task.checkCancellation()
+
+                    switch event {
+                    case .progress(let progress):
+                        pdfGenerationProgress = progress
+                    case .finished(let data):
+                        guard let data else { continue }
+                        exportDocument = PDFExportDocument(data: data)
+                        isPresentingFileExporter = true
+                    }
+                }
+            } catch is CancellationError {
+                exportMessage = nil
+            } catch {
+                alert = AppAlert(
+                    title: "Export Failed",
+                    message: error.localizedDescription
+                )
+            }
         }
+
+        pdfGenerationTask = task
+    }
+
+    private func pdfGenerationEvents(
+        imageSlots: [PDFImageSlot?],
+        settings: PDFExportSettings,
+        outputURL: URL,
+        includesOutputData: Bool
+    ) -> AsyncThrowingStream<PDFGenerationEvent, Error> {
+        AsyncThrowingStream { continuation in
+            let worker = Task.detached(priority: .medium) {
+                do {
+                    try PDFLayoutGenerator.export(
+                        imageSlots: imageSlots,
+                        settings: settings,
+                        outputURL: outputURL
+                    ) { progress in
+                        continuation.yield(.progress(progress))
+                    }
+                    try Task.checkCancellation()
+                    let data = includesOutputData ? try Data(contentsOf: outputURL) : nil
+                    continuation.yield(.finished(data))
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+
+            continuation.onTermination = { @Sendable _ in
+                worker.cancel()
+            }
+        }
+    }
+
+    private func startPDFProgressDelay(title: String) {
+        pdfProgressTitle = title
+        pdfProgressDelayTask?.cancel()
+        isShowingPDFProgress = false
+        pdfProgressDelayTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(650))
+            guard !Task.isCancelled, isExporting || isGeneratingPreview else { return }
+            isShowingPDFProgress = true
+        }
+    }
+
+    private func cancelPDFGeneration() {
+        pdfGenerationTask?.cancel()
+        isShowingPDFProgress = false
+    }
+
+    private func finishPDFProgress() {
+        pdfProgressDelayTask?.cancel()
+        pdfProgressDelayTask = nil
+        pdfGenerationTask = nil
+        pdfGenerationProgress = nil
+        isShowingPDFProgress = false
+        isExporting = false
+        isGeneratingPreview = false
     }
 
     private func temporaryExportURL() throws -> URL {
@@ -924,6 +1038,78 @@ struct ContentView: View {
             includingResourceValuesForKeys: nil,
             relativeTo: nil
         )
+    }
+}
+
+private enum PDFGenerationEvent: Sendable {
+    case progress(PDFExportProgress)
+    case finished(Data?)
+}
+
+private struct PDFProgressOverlay: View {
+    let title: String
+    let progress: PDFExportProgress
+    let cancel: () -> Void
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.18)
+                .ignoresSafeArea()
+
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 10) {
+                    Image(systemName: "doc.richtext")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.secondary)
+
+                    Text(title)
+                        .font(.headline)
+
+                    Spacer()
+
+                    Text(progress.percentText)
+                        .font(.caption)
+                        .fontWeight(.medium)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+
+                ProgressView(value: progress.fractionCompleted)
+                    .progressViewStyle(.linear)
+
+                HStack {
+                    Text(progress.detailText)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+
+                    Spacer()
+
+                    Button("Cancel", role: .cancel, action: cancel)
+                        .keyboardShortcut(.cancelAction)
+                }
+            }
+            .padding(18)
+            .frame(width: 360)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(Color.secondary.opacity(0.18))
+            }
+            .shadow(color: .black.opacity(0.2), radius: 18, y: 8)
+        }
+    }
+}
+
+private extension PDFExportProgress {
+    var detailText: String {
+        let imageLabel = totalImages == 1 ? "image" : "images"
+        let pageLabel = totalPages == 1 ? "page" : "pages"
+        return "\(completedImages) of \(totalImages) \(imageLabel) - page \(min(completedPages + 1, max(totalPages, 1))) of \(totalPages) \(pageLabel)"
+    }
+
+    var percentText: String {
+        "\(Int((fractionCompleted * 100).rounded()))%"
     }
 }
 

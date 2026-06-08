@@ -11,7 +11,7 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-struct PDFExportSettings {
+nonisolated struct PDFExportSettings: Sendable {
     let columns: Int
     let rows: Int
     let pageSize: CGSize
@@ -36,11 +36,24 @@ struct PDFExportSettings {
     }
 }
 
-enum PDFLayoutGenerator {
+nonisolated struct PDFExportProgress: Equatable, Sendable {
+    let completedImages: Int
+    let totalImages: Int
+    let completedPages: Int
+    let totalPages: Int
+
+    var fractionCompleted: Double {
+        guard totalImages > 0 else { return 0 }
+        return min(max(Double(completedImages) / Double(totalImages), 0), 1)
+    }
+}
+
+nonisolated enum PDFLayoutGenerator {
     static func export(
         imageSlots: [PDFImageSlot?],
         settings: PDFExportSettings,
-        outputURL: URL
+        outputURL: URL,
+        progressHandler: (@Sendable (PDFExportProgress) -> Void)? = nil
     ) throws {
         guard imageSlots.contains(where: { $0 != nil }) else {
             throw PDFLayoutError.noImages
@@ -53,6 +66,30 @@ enum PDFLayoutGenerator {
         guard settings.pageSize.width > 0, settings.pageSize.height > 0 else {
             throw PDFLayoutError.invalidPageSize
         }
+
+        let pageImageSlots = imageSlots.chunked(into: settings.capacity)
+        let totalPages = pageImageSlots.count
+        let totalImages = imageSlots.reduce(0) { count, imageSlot in
+            imageSlot == nil ? count : count + 1
+        }
+        var completedImages = 0
+        var lastProgressReportTime = 0.0
+        func reportProgress(completedPages: Int, force: Bool = false) {
+            guard let progressHandler else { return }
+
+            let now = Date.timeIntervalSinceReferenceDate
+            let isComplete = completedImages >= totalImages
+            guard force || isComplete || now - lastProgressReportTime >= 0.15 else { return }
+
+            lastProgressReportTime = now
+            progressHandler(PDFExportProgress(
+                completedImages: completedImages,
+                totalImages: totalImages,
+                completedPages: completedPages,
+                totalPages: totalPages
+            ))
+        }
+        reportProgress(completedPages: 0, force: true)
 
         let outputAccess = outputURL.startAccessingSecurityScopedResource()
         var mediaBox = CGRect(origin: .zero, size: settings.pageSize)
@@ -70,17 +107,31 @@ enum PDFLayoutGenerator {
             context.closePDF()
         }
 
-        for (pageIndex, pageImageSlots) in imageSlots.chunked(into: settings.capacity).enumerated() {
+        for (pageIndex, pageImageSlots) in pageImageSlots.enumerated() {
+            try Task.checkCancellation()
             context.beginPDFPage(nil)
-            drawPageBackground(in: context, pageRect: mediaBox)
-            try drawPage(
-                imageSlots: pageImageSlots,
-                pageNumber: pageIndex + 1,
-                settings: settings,
-                context: context,
-                pageRect: mediaBox
+            do {
+                drawPageBackground(in: context, pageRect: mediaBox)
+                try drawPage(
+                    imageSlots: pageImageSlots,
+                    pageNumber: pageIndex + 1,
+                    settings: settings,
+                    context: context,
+                    pageRect: mediaBox
+                ) {
+                    completedImages += 1
+                    reportProgress(completedPages: pageIndex)
+                }
+                context.endPDFPage()
+            } catch {
+                context.endPDFPage()
+                throw error
+            }
+
+            reportProgress(
+                completedPages: pageIndex + 1,
+                force: pageIndex + 1 == totalPages
             )
-            context.endPDFPage()
         }
     }
 
@@ -89,7 +140,8 @@ enum PDFLayoutGenerator {
         pageNumber: Int,
         settings: PDFExportSettings,
         context: CGContext,
-        pageRect: CGRect
+        pageRect: CGRect,
+        imageProgressHandler: (() -> Void)? = nil
     ) throws {
         let graphicsContext = NSGraphicsContext(cgContext: context, flipped: false)
         NSGraphicsContext.saveGraphicsState()
@@ -143,6 +195,7 @@ enum PDFLayoutGenerator {
 
         for (index, imageSlot) in imageSlots.enumerated() {
             guard let imageSlot else { continue }
+            try Task.checkCancellation()
 
             let column = index % settings.columns
             let row = index / settings.columns
@@ -159,6 +212,8 @@ enum PDFLayoutGenerator {
                 in: imageRect,
                 settings: settings
             )
+            try Task.checkCancellation()
+            imageProgressHandler?()
             if imageSlot.hasNote {
                 drawImageNote(imageSlot.trimmedNote, in: cellRect, settings: settings)
             }
@@ -553,7 +608,7 @@ enum PDFLayoutError: LocalizedError {
 }
 
 private extension Array {
-    func chunked(into size: Int) -> [[Element]] {
+    nonisolated func chunked(into size: Int) -> [[Element]] {
         guard size > 0 else { return [] }
 
         return stride(from: 0, to: count, by: size).map { startIndex in
@@ -563,7 +618,7 @@ private extension Array {
 }
 
 private extension HeaderFontFamily {
-    var nsFontDesign: NSFontDescriptor.SystemDesign {
+    nonisolated var nsFontDesign: NSFontDescriptor.SystemDesign {
         switch self {
         case .system: .default
         case .serif: .serif
@@ -574,7 +629,7 @@ private extension HeaderFontFamily {
 }
 
 private extension HeaderFontWeight {
-    var nsFontWeight: NSFont.Weight {
+    nonisolated var nsFontWeight: NSFont.Weight {
         switch self {
         case .regular: .regular
         case .medium: .medium
@@ -585,7 +640,7 @@ private extension HeaderFontWeight {
 }
 
 private extension HeaderAlignment {
-    var nsTextAlignment: NSTextAlignment {
+    nonisolated var nsTextAlignment: NSTextAlignment {
         switch self {
         case .leading: .left
         case .center: .center
@@ -595,7 +650,7 @@ private extension HeaderAlignment {
 }
 
 private extension PageNumberPlacement {
-    var nsTextAlignment: NSTextAlignment {
+    nonisolated var nsTextAlignment: NSTextAlignment {
         switch self {
         case .bottomLeading: .left
         case .bottomCenter: .center

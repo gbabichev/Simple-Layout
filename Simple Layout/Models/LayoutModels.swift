@@ -67,7 +67,7 @@ struct ImageNoteEditorState: Identifiable {
     }
 }
 
-struct PDFImageSlot {
+nonisolated struct PDFImageSlot: Sendable {
     let url: URL
     let note: String
     let rotationDegrees: Int
@@ -141,7 +141,7 @@ struct ImageDragPayload {
     }
 }
 
-struct HeaderSettings: Equatable {
+nonisolated struct HeaderSettings: Equatable, Sendable {
     let text: String
     let fontFamily: HeaderFontFamily
     let fontWeight: HeaderFontWeight
@@ -162,7 +162,7 @@ struct HeaderSettings: Equatable {
     }
 }
 
-struct NoteSettings: Equatable {
+nonisolated struct NoteSettings: Equatable, Sendable {
     let fontFamily: HeaderFontFamily
     let fontWeight: HeaderFontWeight
     let fontSize: Double
@@ -173,7 +173,7 @@ struct NoteSettings: Equatable {
     }
 }
 
-nonisolated enum HeaderFontFamily: String, CaseIterable, Identifiable, Codable {
+nonisolated enum HeaderFontFamily: String, CaseIterable, Identifiable, Codable, Sendable {
     case system
     case serif
     case rounded
@@ -200,7 +200,7 @@ nonisolated enum HeaderFontFamily: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-nonisolated enum HeaderFontWeight: String, CaseIterable, Identifiable, Codable {
+nonisolated enum HeaderFontWeight: String, CaseIterable, Identifiable, Codable, Sendable {
     case regular
     case medium
     case semibold
@@ -227,7 +227,7 @@ nonisolated enum HeaderFontWeight: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-nonisolated enum HeaderAlignment: String, CaseIterable, Identifiable, Codable {
+nonisolated enum HeaderAlignment: String, CaseIterable, Identifiable, Codable, Sendable {
     case leading
     case center
     case trailing
@@ -267,7 +267,7 @@ nonisolated enum HeaderAlignment: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-nonisolated enum PageNumberPlacement: String, CaseIterable, Identifiable, Codable {
+nonisolated enum PageNumberPlacement: String, CaseIterable, Identifiable, Codable, Sendable {
     case bottomLeading
     case bottomCenter
     case bottomTrailing
@@ -299,7 +299,7 @@ nonisolated enum PageNumberPlacement: String, CaseIterable, Identifiable, Codabl
     }
 }
 
-nonisolated enum PDFCompressionPreset: String, CaseIterable, Identifiable, Codable {
+nonisolated enum PDFCompressionPreset: String, CaseIterable, Identifiable, Codable, Sendable {
     case original
     case balanced
     case smallFile
@@ -339,7 +339,7 @@ nonisolated enum PDFCompressionPreset: String, CaseIterable, Identifiable, Codab
     }
 }
 
-nonisolated enum ImageScaleMode: String, CaseIterable, Identifiable, Codable {
+nonisolated enum ImageScaleMode: String, CaseIterable, Identifiable, Codable, Sendable {
     case fit
     case fill
 
