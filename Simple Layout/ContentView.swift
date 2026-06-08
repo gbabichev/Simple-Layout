@@ -452,6 +452,9 @@ struct ContentView: View {
                 rotateImage: rotateImage,
                 previewPage: previewActivePagePDF,
                 addBlankPage: addBlankPageAfterCurrentPage,
+                removePage: removeCurrentPage,
+                movePageEarlier: moveCurrentPageEarlier,
+                movePageLater: moveCurrentPageLater,
                 previousPage: {
                     previewPageIndex = max(activePreviewPageIndex - 1, 0)
                 },
@@ -574,6 +577,70 @@ struct ContentView: View {
             )
             exportMessage = nil
             previewPageIndex = insertedPageIndex
+        }
+    }
+
+    private func removeCurrentPage() {
+        let capacity = gridDimensions.capacity
+        guard capacity > 0, pageCount > 0 else { return }
+
+        let removedPageIndex = activePreviewPageIndex
+        let removalStartIndex = removedPageIndex * capacity
+
+        performUndoableLayoutChange("Remove Page") {
+            prepareSlotsForPageEditing(capacity: capacity)
+            guard imageSlots.indices.contains(removalStartIndex) else { return }
+
+            let removalEndIndex = min(removalStartIndex + capacity, imageSlots.count)
+            imageSlots.removeSubrange(removalStartIndex..<removalEndIndex)
+
+            let visibleSlotCountAfterRemoval = imageSlots.count
+            trimTrailingEmptySlots()
+            minimumVisibleSlotCount = placedImageCount == 0 ? 0 : visibleSlotCountAfterRemoval
+            exportMessage = nil
+            previewPageIndex = min(removedPageIndex, max(pageCount - 1, 0))
+        }
+    }
+
+    private func moveCurrentPageEarlier() {
+        moveCurrentPage(to: activePreviewPageIndex - 1)
+    }
+
+    private func moveCurrentPageLater() {
+        moveCurrentPage(to: activePreviewPageIndex + 1)
+    }
+
+    private func moveCurrentPage(to destinationPageIndex: Int) {
+        let capacity = gridDimensions.capacity
+        let sourcePageIndex = activePreviewPageIndex
+        guard
+            capacity > 0,
+            pageCount > 1,
+            destinationPageIndex >= 0,
+            destinationPageIndex < pageCount,
+            destinationPageIndex != sourcePageIndex
+        else { return }
+
+        performUndoableLayoutChange(destinationPageIndex < sourcePageIndex ? "Move Page Earlier" : "Move Page Later") {
+            prepareSlotsForPageEditing(capacity: capacity)
+
+            let sourceStartIndex = sourcePageIndex * capacity
+            let destinationStartIndex = destinationPageIndex * capacity
+            guard
+                sourceStartIndex + capacity <= imageSlots.count,
+                destinationStartIndex + capacity <= imageSlots.count
+            else { return }
+
+            let sourceRange = sourceStartIndex..<(sourceStartIndex + capacity)
+            let destinationRange = destinationStartIndex..<(destinationStartIndex + capacity)
+            let sourcePage = Array(imageSlots[sourceRange])
+            let destinationPage = Array(imageSlots[destinationRange])
+
+            imageSlots.replaceSubrange(sourceRange, with: destinationPage)
+            imageSlots.replaceSubrange(destinationRange, with: sourcePage)
+            minimumVisibleSlotCount = max(minimumVisibleSlotCount, imageSlots.count)
+            exportMessage = nil
+            previewPageIndex = destinationPageIndex
         }
     }
 
@@ -774,6 +841,19 @@ struct ContentView: View {
         } else {
             imageSlots.append(image)
         }
+    }
+
+    private func prepareSlotsForPageEditing(capacity: Int) {
+        if arrangementMode == .auto {
+            arrangementMode = .free
+        }
+
+        imageSlots = visibleImageSlots
+        let requiredSlotCount = max(pageCount, 1) * capacity
+        if imageSlots.count < requiredSlotCount {
+            imageSlots.append(contentsOf: Array(repeating: nil, count: requiredSlotCount - imageSlots.count))
+        }
+        minimumVisibleSlotCount = max(minimumVisibleSlotCount, imageSlots.count)
     }
 
     private func compactImageSlots() {

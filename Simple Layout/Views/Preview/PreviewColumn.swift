@@ -32,6 +32,9 @@ struct PreviewColumn: View {
     let rotateImage: (Int) -> Void
     let previewPage: () -> Void
     let addBlankPage: () -> Void
+    let removePage: () -> Void
+    let movePageEarlier: () -> Void
+    let movePageLater: () -> Void
     let previousPage: () -> Void
     let nextPage: () -> Void
 
@@ -43,49 +46,26 @@ struct PreviewColumn: View {
         imageCount > 0 && gridDimensions.capacity > 0
     }
 
+    private var canRemovePage: Bool {
+        pageCount > 0
+    }
+
+    private var canMovePageEarlier: Bool {
+        activePageIndex > 0
+    }
+
+    private var canMovePageLater: Bool {
+        activePageIndex < pageCount - 1
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                LayoutPreview(
-                    dimensions: gridDimensions,
-                    pageSize: pageSize,
-                    orientation: orientation,
-                    cellSpacing: cellSpacing,
-                    pageMargin: pageMargin,
-                    imageScaleMode: imageScaleMode,
-                    imageSlots: imageSlots,
-                    pageStartIndex: pageStartIndex,
-                    pageNumber: activePageIndex + 1,
-                    showsPageNumber: showsPageNumber,
-                    pageNumberPlacement: pageNumberPlacement,
-                    header: header,
-                    note: note,
-                    placeImage: placeImage,
-                    removeImage: removeImage,
-                    editNote: editNote,
-                    rotateImage: rotateImage
-                )
-                .contextMenu {
-                    Button {
-                        previewPage()
-                    } label: {
-                        Label("Preview This Page", systemImage: "eye")
-                    }
-                    .disabled(!canPreviewPage)
-                }
+                previewPager
 
-                previewActions
+                pageTools
 
                 arrangementControl
-
-                if pageCount > 1 {
-                    PreviewPageControls(
-                        activePageIndex: activePageIndex,
-                        pageCount: pageCount,
-                        previousPage: previousPage,
-                        nextPage: nextPage
-                    )
-                }
 
                 previewSummary
 
@@ -98,8 +78,124 @@ struct PreviewColumn: View {
         .background(Color(nsColor: .textBackgroundColor).opacity(0.45))
     }
 
-    private var previewActions: some View {
-        HStack {
+    private var previewPager: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 14) {
+                Button {
+                    previousPage()
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 15, weight: .semibold))
+                        .frame(width: 28, height: 28)
+                }
+                .buttonStyle(.plain)
+                .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 7))
+                .disabled(activePageIndex == 0)
+                .help("Previous preview page")
+
+                previewSheet
+
+                Button {
+                    nextPage()
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 15, weight: .semibold))
+                        .frame(width: 28, height: 28)
+                }
+                .buttonStyle(.plain)
+                .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 7))
+                .disabled(activePageIndex >= pageCount - 1)
+                .help("Next preview page")
+            }
+            .frame(maxWidth: .infinity, alignment: .center)
+
+            Text("Preview page \(activePageIndex + 1) of \(max(pageCount, 1))")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .frame(maxWidth: .infinity, alignment: .center)
+        }
+    }
+
+    private var previewSheet: some View {
+        LayoutPreview(
+            dimensions: gridDimensions,
+            pageSize: pageSize,
+            orientation: orientation,
+            cellSpacing: cellSpacing,
+            pageMargin: pageMargin,
+            imageScaleMode: imageScaleMode,
+            imageSlots: imageSlots,
+            pageStartIndex: pageStartIndex,
+            pageNumber: activePageIndex + 1,
+            showsPageNumber: showsPageNumber,
+            pageNumberPlacement: pageNumberPlacement,
+            header: header,
+            note: note,
+            placeImage: placeImage,
+            removeImage: removeImage,
+            editNote: editNote,
+            rotateImage: rotateImage
+        )
+        .contextMenu {
+            Button {
+                previewPage()
+            } label: {
+                Label("Preview This Page", systemImage: "eye")
+            }
+            .disabled(!canPreviewPage)
+
+            Divider()
+
+            Button {
+                addBlankPage()
+            } label: {
+                Label("Add Blank Page", systemImage: "plus.square")
+            }
+            .disabled(!canAddBlankPage)
+
+            Button {
+                movePageEarlier()
+            } label: {
+                Label("Move Page Earlier", systemImage: "arrow.left")
+            }
+            .disabled(!canMovePageEarlier)
+
+            Button {
+                movePageLater()
+            } label: {
+                Label("Move Page Later", systemImage: "arrow.right")
+            }
+            .disabled(!canMovePageLater)
+
+            Button(role: .destructive) {
+                removePage()
+            } label: {
+                Label("Remove Page", systemImage: "trash")
+            }
+            .disabled(!canRemovePage)
+        }
+    }
+
+    private var pageTools: some View {
+        VStack(spacing: 12) {
+            Text("Page Tools")
+                .font(.caption)
+                .fontWeight(.semibold)
+                .foregroundStyle(.secondary)
+                .textCase(.uppercase)
+
+            HStack(spacing: 8) {
+                pageToolButtons
+            }
+            .controlSize(.large)
+        }
+        .frame(maxWidth: .infinity, alignment: .center)
+    }
+
+    @ViewBuilder
+    private var pageToolButtons: some View {
+        HStack(spacing: 8) {
             Button {
                 addBlankPage()
             } label: {
@@ -107,9 +203,37 @@ struct PreviewColumn: View {
             }
             .disabled(!canAddBlankPage)
             .help("Add a blank page after the current page")
+
+            Divider()
+                .frame(height: 22)
+
+            Button {
+                movePageEarlier()
+            } label: {
+                Label("Move Page Earlier", systemImage: "arrow.left")
+            }
+            .labelStyle(.iconOnly)
+            .disabled(!canMovePageEarlier)
+            .help("Move this page earlier")
+
+            Button {
+                movePageLater()
+            } label: {
+                Label("Move Page Later", systemImage: "arrow.right")
+            }
+            .labelStyle(.iconOnly)
+            .disabled(!canMovePageLater)
+            .help("Move this page later")
+
+            Button(role: .destructive) {
+                removePage()
+            } label: {
+                Label("Remove Page", systemImage: "trash")
+            }
+            .labelStyle(.iconOnly)
+            .disabled(!canRemovePage)
+            .help("Remove this page")
         }
-        .controlSize(.large)
-        .frame(maxWidth: .infinity, alignment: .center)
     }
 
     private var arrangementControl: some View {
