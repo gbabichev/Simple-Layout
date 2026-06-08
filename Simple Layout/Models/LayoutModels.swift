@@ -14,14 +14,16 @@ struct AppAlert: Identifiable {
     let message: String
 }
 
-struct ImageFile: Identifiable, Hashable {
+nonisolated struct ImageFile: Identifiable, Hashable {
     let id = UUID()
     let url: URL
     var note = ""
+    var bookmarkData: Data?
 
-    init(url: URL, note: String = "") {
+    init(url: URL, note: String = "", bookmarkData: Data? = nil) {
         self.url = url
         self.note = note
+        self.bookmarkData = bookmarkData
     }
 
     var trimmedNote: String {
@@ -69,7 +71,7 @@ struct PDFImageSlot {
     }
 }
 
-enum ImageArrangementMode: String, CaseIterable, Identifiable {
+nonisolated enum ImageArrangementMode: String, CaseIterable, Identifiable, Codable {
     case auto
     case free
 
@@ -150,7 +152,7 @@ struct NoteSettings: Equatable {
     }
 }
 
-enum HeaderFontFamily: String, CaseIterable, Identifiable {
+nonisolated enum HeaderFontFamily: String, CaseIterable, Identifiable, Codable {
     case system
     case serif
     case rounded
@@ -177,7 +179,7 @@ enum HeaderFontFamily: String, CaseIterable, Identifiable {
     }
 }
 
-enum HeaderFontWeight: String, CaseIterable, Identifiable {
+nonisolated enum HeaderFontWeight: String, CaseIterable, Identifiable, Codable {
     case regular
     case medium
     case semibold
@@ -204,7 +206,7 @@ enum HeaderFontWeight: String, CaseIterable, Identifiable {
     }
 }
 
-enum HeaderAlignment: String, CaseIterable, Identifiable {
+nonisolated enum HeaderAlignment: String, CaseIterable, Identifiable, Codable {
     case leading
     case center
     case trailing
@@ -244,7 +246,7 @@ enum HeaderAlignment: String, CaseIterable, Identifiable {
     }
 }
 
-enum PageNumberPlacement: String, CaseIterable, Identifiable {
+nonisolated enum PageNumberPlacement: String, CaseIterable, Identifiable, Codable {
     case bottomLeading
     case bottomCenter
     case bottomTrailing
@@ -276,7 +278,7 @@ enum PageNumberPlacement: String, CaseIterable, Identifiable {
     }
 }
 
-enum PDFCompressionPreset: String, CaseIterable, Identifiable {
+nonisolated enum PDFCompressionPreset: String, CaseIterable, Identifiable, Codable {
     case original
     case balanced
     case smallFile
@@ -316,7 +318,7 @@ enum PDFCompressionPreset: String, CaseIterable, Identifiable {
     }
 }
 
-enum GridPreset: String, CaseIterable, Identifiable {
+nonisolated enum GridPreset: String, CaseIterable, Identifiable, Codable {
     case twoByTwo
     case twoByThree
     case threeByThree
@@ -367,7 +369,7 @@ struct GridDimensions: Equatable {
     }
 }
 
-enum PageOrientation: String, CaseIterable, Identifiable {
+nonisolated enum PageOrientation: String, CaseIterable, Identifiable, Codable {
     case portrait
     case landscape
 
@@ -390,7 +392,7 @@ enum PageOrientation: String, CaseIterable, Identifiable {
     }
 }
 
-enum PageSizePreset: String, CaseIterable, Identifiable {
+nonisolated enum PageSizePreset: String, CaseIterable, Identifiable, Codable {
     case letter
     case legal
     case tabloid

@@ -40,8 +40,11 @@ struct ContentView: View {
     @State private var exportMessage: String?
     @State private var alert: AppAlert?
     @State private var exportDocument = PDFExportDocument()
+    @State private var layoutProjectDocument = LayoutProjectDocument()
     @State private var isExporting = false
     @State private var isPresentingFileExporter = false
+    @State private var isPresentingProjectExporter = false
+    @State private var isPresentingProjectImporter = false
     @State private var isGeneratingPreview = false
     @State private var previewPageIndex = 0
     @State private var noteEditor: ImageNoteEditorState?
@@ -171,6 +174,37 @@ struct ContentView: View {
         )
     }
 
+    private var currentLayoutProject: LayoutProject {
+        LayoutProject(
+            schemaVersion: LayoutProject.currentSchemaVersion,
+            arrangementMode: arrangementMode,
+            selectedGrid: selectedGrid,
+            customColumns: customColumns,
+            customRows: customRows,
+            imageTilePadding: imageTilePadding,
+            selectedPageSize: selectedPageSize,
+            orientation: orientation,
+            customPageWidth: customPageWidth,
+            customPageHeight: customPageHeight,
+            showsPageNumbers: showsPageNumbers,
+            pageNumberPlacement: pageNumberPlacement,
+            pdfCompression: pdfCompression,
+            headerText: headerText,
+            headerFontFamily: headerFontFamily,
+            headerFontWeight: headerFontWeight,
+            headerFontSize: headerFontSize,
+            headerAlignment: headerAlignment,
+            showsHeaderRule: showsHeaderRule,
+            noteFontFamily: noteFontFamily,
+            noteFontWeight: noteFontWeight,
+            noteFontSize: noteFontSize,
+            noteAlignment: noteAlignment,
+            imageSlots: imageSlots.map { image in
+                image.map(LayoutProjectImageSlot.init)
+            }
+        )
+    }
+
     private var canGeneratePDF: Bool {
         placedImageCount > 0 && !isExporting && !isGeneratingPreview
     }
@@ -195,12 +229,28 @@ struct ContentView: View {
         .toolbar {
             ToolbarItemGroup {
                 Button {
+                    openProject()
+                } label: {
+                    Label("Open Project", systemImage: "folder")
+                }
+                .keyboardShortcut("o", modifiers: [.command])
+                .help("Open a Simple Layout project")
+
+                Button {
+                    saveProject()
+                } label: {
+                    Label("Save Project", systemImage: "tray.and.arrow.down")
+                }
+                .keyboardShortcut("s", modifiers: [.command])
+                .help("Save this layout as a project")
+
+                Button {
                     addImages()
                 } label: {
                     Label("Add File", systemImage: "plus")
                 }
-                .keyboardShortcut("o", modifiers: [.command])
-                .help("Add image files")
+                .keyboardShortcut("i", modifiers: [.command])
+                .help("Add image files (Command-I)")
 
                 Button {
                     clearImages()
@@ -224,9 +274,9 @@ struct ContentView: View {
                 } label: {
                     Label(isExporting ? "Exporting" : "Export", systemImage: "square.and.arrow.down")
                 }
-                .keyboardShortcut("s", modifiers: [.command])
+                .keyboardShortcut("e", modifiers: [.command, .shift])
                 .disabled(placedImageCount == 0 || isExporting)
-                .help("Export PDF")
+                .help("Export PDF (Shift-Command-E)")
             }
         }
         .alert(item: $alert) { alert in
@@ -248,6 +298,38 @@ struct ContentView: View {
             case .failure(let error):
                 alert = AppAlert(
                     title: "Export Failed",
+                    message: error.localizedDescription
+                )
+            }
+        }
+        .fileExporter(
+            isPresented: $isPresentingProjectExporter,
+            document: layoutProjectDocument,
+            contentType: .simpleLayoutProject,
+            defaultFilename: "Simple Layout Project.simplelayout"
+        ) { result in
+            switch result {
+            case .success(let outputURL):
+                exportMessage = "Saved project \(outputURL.lastPathComponent)"
+            case .failure(let error):
+                alert = AppAlert(
+                    title: "Save Project Failed",
+                    message: error.localizedDescription
+                )
+            }
+        }
+        .fileImporter(
+            isPresented: $isPresentingProjectImporter,
+            allowedContentTypes: [.simpleLayoutProject, .json],
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case .success(let urls):
+                guard let projectURL = urls.first else { return }
+                openProject(at: projectURL)
+            case .failure(let error):
+                alert = AppAlert(
+                    title: "Open Project Failed",
                     message: error.localizedDescription
                 )
             }
@@ -284,6 +366,9 @@ struct ContentView: View {
         }
         .onAppear {
             UserDefaults.standard.removeObject(forKey: "headerText")
+        }
+        .onOpenURL { url in
+            openProject(at: url)
         }
     }
 
@@ -368,7 +453,9 @@ struct ContentView: View {
 
         guard panel.runModal() == .OK else { return }
 
-        let newImages = panel.urls.map { ImageFile(url: $0) }
+        let newImages = panel.urls.map { url in
+            ImageFile(url: url, bookmarkData: securityScopedBookmarkData(for: url))
+        }
         switch arrangementMode {
         case .auto:
             imageSlots.append(contentsOf: newImages.map { Optional.some($0) })
@@ -478,7 +565,10 @@ struct ContentView: View {
     private func copyAutoArrangedImage(_ image: ImageFile, to destination: Int) {
         var packedImages = placedImages
         let safeDestination = min(max(destination, 0), packedImages.count)
-        packedImages.insert(ImageFile(url: image.url, note: image.note), at: safeDestination)
+        packedImages.insert(
+            ImageFile(url: image.url, note: image.note, bookmarkData: image.bookmarkData),
+            at: safeDestination
+        )
         imageSlots = packedImages.map { Optional.some($0) }
         exportMessage = nil
         previewPageIndex = activePreviewPageIndex
@@ -488,7 +578,7 @@ struct ContentView: View {
         guard destination >= 0 else { return }
 
         ensureSlotExists(destination)
-        let copiedImage = ImageFile(url: image.url, note: image.note)
+        let copiedImage = ImageFile(url: image.url, note: image.note, bookmarkData: image.bookmarkData)
         if imageSlots[destination] == nil {
             imageSlots[destination] = copiedImage
         } else {
@@ -570,6 +660,73 @@ struct ContentView: View {
         imageSlots.append(contentsOf: Array(repeating: nil, count: index - imageSlots.count + 1))
     }
 
+    private func openProject() {
+        isPresentingProjectImporter = true
+    }
+
+    private func openProject(at url: URL) {
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer {
+            if accessed {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        do {
+            let data = try Data(contentsOf: url)
+            let project = try LayoutProjectDocument.project(from: data)
+            applyProject(project)
+            exportMessage = "Opened project \(url.lastPathComponent)"
+        } catch {
+            alert = AppAlert(
+                title: "Open Project Failed",
+                message: error.localizedDescription
+            )
+        }
+    }
+
+    private func saveProject() {
+        layoutProjectDocument = LayoutProjectDocument(project: currentLayoutProject)
+        isPresentingProjectExporter = true
+    }
+
+    private func applyProject(_ project: LayoutProject) {
+        arrangementMode = project.arrangementMode
+        selectedGrid = project.selectedGrid
+        customColumns = project.customColumns
+        customRows = project.customRows
+        imageTilePadding = project.imageTilePadding
+        selectedPageSize = project.selectedPageSize
+        orientation = project.orientation
+        customPageWidth = project.customPageWidth
+        customPageHeight = project.customPageHeight
+        showsPageNumbers = project.showsPageNumbers
+        pageNumberPlacement = project.pageNumberPlacement
+        pdfCompression = project.pdfCompression
+        headerText = project.headerText
+        headerFontFamily = project.headerFontFamily
+        headerFontWeight = project.headerFontWeight
+        headerFontSize = project.headerFontSize
+        headerAlignment = project.headerAlignment
+        showsHeaderRule = project.showsHeaderRule
+        noteFontFamily = project.noteFontFamily
+        noteFontWeight = project.noteFontWeight
+        noteFontSize = project.noteFontSize
+        noteAlignment = project.noteAlignment
+        imageSlots = project.imageSlots.map { slot in
+            slot?.imageFile()
+        }
+
+        if arrangementMode == .auto {
+            compactImageSlots()
+        } else {
+            trimTrailingEmptySlots()
+        }
+
+        noteEditor = nil
+        previewPageIndex = 0
+    }
+
     private func previewPDF() {
         guard canGeneratePDF else { return }
 
@@ -649,6 +806,21 @@ struct ContentView: View {
         }
 
         return outputURL
+    }
+
+    private func securityScopedBookmarkData(for url: URL) -> Data? {
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer {
+            if accessed {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        return try? url.bookmarkData(
+            options: [.withSecurityScope],
+            includingResourceValuesForKeys: nil,
+            relativeTo: nil
+        )
     }
 }
 
