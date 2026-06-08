@@ -28,10 +28,26 @@ struct Simple_LayoutApp: App {
 }
 
 private struct SimpleLayoutCommands: Commands {
+    @Environment(\.undoManager) private var undoManager
+
     @ObservedObject var aboutController: AboutOverlayController
     @ObservedObject var updateCenter: AppUpdateCenter
 
     var body: some Commands {
+        CommandGroup(replacing: .undoRedo) {
+            Button(undoManager?.undoMenuItemTitle ?? "Undo") {
+                undoManager?.undo()
+            }
+            .keyboardShortcut("z", modifiers: [.command])
+            .disabled(!(undoManager?.canUndo ?? false))
+
+            Button(undoManager?.redoMenuItemTitle ?? "Redo") {
+                undoManager?.redo()
+            }
+            .keyboardShortcut("z", modifiers: [.command, .shift])
+            .disabled(!(undoManager?.canRedo ?? false))
+        }
+
         CommandGroup(replacing: .appInfo) {
             Button {
                 aboutController.present()

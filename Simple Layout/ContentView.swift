@@ -10,9 +10,11 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ContentView: View {
+    @Environment(\.undoManager) private var undoManager
     @EnvironmentObject private var aboutController: AboutOverlayController
     @EnvironmentObject private var updateCenter: AppUpdateCenter
     @StateObject private var quickLookPreviewer = QuickLookPreviewer()
+    @State private var historyTarget = LayoutHistoryTarget()
 
     @State private var imageSlots: [ImageFile?] = []
     @State private var arrangementMode: ImageArrangementMode = .auto
@@ -205,6 +207,14 @@ struct ContentView: View {
         )
     }
 
+    private var currentHistorySnapshot: LayoutHistorySnapshot {
+        LayoutHistorySnapshot(
+            imageSlots: imageSlots,
+            arrangementMode: arrangementMode,
+            previewPageIndex: activePreviewPageIndex
+        )
+    }
+
     private var canGeneratePDF: Bool {
         placedImageCount > 0 && !isExporting && !isGeneratingPreview
     }
@@ -365,6 +375,7 @@ struct ContentView: View {
             }
         }
         .onAppear {
+            configureUndoManager()
             UserDefaults.standard.removeObject(forKey: "headerText")
         }
         .onOpenURL { url in
@@ -456,21 +467,27 @@ struct ContentView: View {
         let newImages = panel.urls.map { url in
             ImageFile(url: url, bookmarkData: securityScopedBookmarkData(for: url))
         }
-        switch arrangementMode {
-        case .auto:
-            imageSlots.append(contentsOf: newImages.map { Optional.some($0) })
-            compactImageSlots()
-        case .free:
-            newImages.forEach(placeNewImageInNextAvailableSlot)
+        guard !newImages.isEmpty else { return }
+
+        performUndoableLayoutChange(newImages.count == 1 ? "Add Image" : "Add Images") {
+            switch arrangementMode {
+            case .auto:
+                imageSlots.append(contentsOf: newImages.map { Optional.some($0) })
+                compactImageSlots()
+            case .free:
+                newImages.forEach(placeNewImageInNextAvailableSlot)
+            }
+            exportMessage = nil
+            previewPageIndex = activePreviewPageIndex
         }
-        exportMessage = nil
-        previewPageIndex = activePreviewPageIndex
     }
 
     private func clearImages() {
-        imageSlots.removeAll()
-        exportMessage = nil
-        previewPageIndex = 0
+        performUndoableLayoutChange("Clear Images") {
+            imageSlots.removeAll()
+            exportMessage = nil
+            previewPageIndex = 0
+        }
     }
 
     private func moveImage(from source: Int, to destination: Int) {
@@ -512,11 +529,13 @@ struct ContentView: View {
     }
 
     private func moveImage(at source: Int, to destination: Int) {
-        switch arrangementMode {
-        case .auto:
-            moveAutoArrangedImage(at: source, to: destination)
-        case .free:
-            moveFreeArrangedImage(at: source, to: destination)
+        performUndoableLayoutChange("Move Image") {
+            switch arrangementMode {
+            case .auto:
+                moveAutoArrangedImage(at: source, to: destination)
+            case .free:
+                moveFreeArrangedImage(at: source, to: destination)
+            }
         }
     }
 
@@ -554,11 +573,13 @@ struct ContentView: View {
     private func copyImage(id: ImageFile.ID, to destination: Int) {
         guard let image = imageSlots.compactMap(\.self).first(where: { $0.id == id }) else { return }
 
-        switch arrangementMode {
-        case .auto:
-            copyAutoArrangedImage(image, to: destination)
-        case .free:
-            copyFreeArrangedImage(image, to: destination)
+        performUndoableLayoutChange("Duplicate Image") {
+            switch arrangementMode {
+            case .auto:
+                copyAutoArrangedImage(image, to: destination)
+            case .free:
+                copyFreeArrangedImage(image, to: destination)
+            }
         }
     }
 
@@ -597,37 +618,44 @@ struct ContentView: View {
     private func updateNote(_ note: String, at index: Int) {
         guard imageSlots.indices.contains(index), var image = imageSlots[index] else { return }
 
-        image.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        imageSlots[index] = image
-        exportMessage = nil
+        let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        performUndoableLayoutChange(trimmedNote.isEmpty ? "Remove Note" : "Edit Note") {
+            image.note = trimmedNote
+            imageSlots[index] = image
+            exportMessage = nil
+        }
     }
 
     private func removeImage(at index: Int) {
         guard imageSlots.indices.contains(index), imageSlots[index] != nil else { return }
 
-        switch arrangementMode {
-        case .auto:
-            imageSlots.remove(at: index)
-            compactImageSlots()
-        case .free:
-            imageSlots[index] = nil
-            trimTrailingEmptySlots()
+        performUndoableLayoutChange("Remove Image") {
+            switch arrangementMode {
+            case .auto:
+                imageSlots.remove(at: index)
+                compactImageSlots()
+            case .free:
+                imageSlots[index] = nil
+                trimTrailingEmptySlots()
+            }
+            exportMessage = nil
+            previewPageIndex = activePreviewPageIndex
         }
-        exportMessage = nil
-        previewPageIndex = activePreviewPageIndex
     }
 
     private func setArrangementMode(_ newMode: ImageArrangementMode) {
-        arrangementMode = newMode
+        performUndoableLayoutChange("Change Arrangement") {
+            arrangementMode = newMode
 
-        switch newMode {
-        case .auto:
-            compactImageSlots()
-        case .free:
-            trimTrailingEmptySlots()
+            switch newMode {
+            case .auto:
+                compactImageSlots()
+            case .free:
+                trimTrailingEmptySlots()
+            }
+            exportMessage = nil
+            previewPageIndex = activePreviewPageIndex
         }
-        exportMessage = nil
-        previewPageIndex = activePreviewPageIndex
     }
 
     private func placeNewImageInNextAvailableSlot(_ image: ImageFile) {
@@ -676,6 +704,7 @@ struct ContentView: View {
             let data = try Data(contentsOf: url)
             let project = try LayoutProjectDocument.project(from: data)
             applyProject(project)
+            clearLayoutHistory()
             exportMessage = "Opened project \(url.lastPathComponent)"
         } catch {
             alert = AppAlert(
@@ -725,6 +754,46 @@ struct ContentView: View {
 
         noteEditor = nil
         previewPageIndex = 0
+    }
+
+    private func configureUndoManager() {
+        undoManager?.levelsOfUndo = LayoutHistorySnapshot.maximumUndoSnapshots
+    }
+
+    private func performUndoableLayoutChange(_ actionName: String, _ change: () -> Void) {
+        let previousSnapshot = currentHistorySnapshot
+        change()
+
+        guard currentHistorySnapshot != previousSnapshot else { return }
+
+        registerLayoutUndo(to: previousSnapshot, actionName: actionName)
+    }
+
+    private func registerLayoutUndo(to snapshot: LayoutHistorySnapshot, actionName: String) {
+        guard let undoManager else { return }
+
+        undoManager.registerUndo(withTarget: historyTarget) { _ in
+            restoreHistorySnapshot(snapshot, actionName: actionName)
+        }
+        undoManager.setActionName(actionName)
+    }
+
+    private func restoreHistorySnapshot(_ snapshot: LayoutHistorySnapshot, actionName: String) {
+        let redoSnapshot = currentHistorySnapshot
+        applyHistorySnapshot(snapshot)
+        registerLayoutUndo(to: redoSnapshot, actionName: actionName)
+    }
+
+    private func applyHistorySnapshot(_ snapshot: LayoutHistorySnapshot) {
+        arrangementMode = snapshot.arrangementMode
+        imageSlots = snapshot.imageSlots
+        previewPageIndex = min(snapshot.previewPageIndex, max(pageCount - 1, 0))
+        noteEditor = nil
+        exportMessage = nil
+    }
+
+    private func clearLayoutHistory() {
+        undoManager?.removeAllActions(withTarget: historyTarget)
     }
 
     private func previewPDF() {
@@ -823,6 +892,16 @@ struct ContentView: View {
         )
     }
 }
+
+private struct LayoutHistorySnapshot: Equatable {
+    static let maximumUndoSnapshots = 20
+
+    let imageSlots: [ImageFile?]
+    let arrangementMode: ImageArrangementMode
+    let previewPageIndex: Int
+}
+
+private final class LayoutHistoryTarget {}
 
 #Preview {
     ContentView()
