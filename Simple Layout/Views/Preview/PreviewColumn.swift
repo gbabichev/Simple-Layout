@@ -31,11 +31,16 @@ struct PreviewColumn: View {
     let editNote: (Int) -> Void
     let rotateImage: (Int) -> Void
     let previewPage: () -> Void
+    let addBlankPage: () -> Void
     let previousPage: () -> Void
     let nextPage: () -> Void
 
     private var canPreviewPage: Bool {
         imageSlots.contains { $0 != nil }
+    }
+
+    private var canAddBlankPage: Bool {
+        imageCount > 0 && gridDimensions.capacity > 0
     }
 
     var body: some View {
@@ -69,6 +74,8 @@ struct PreviewColumn: View {
                     .disabled(!canPreviewPage)
                 }
 
+                previewActions
+
                 arrangementControl
 
                 if pageCount > 1 {
@@ -89,6 +96,20 @@ struct PreviewColumn: View {
         }
         .frame(minWidth: 360, idealWidth: 460, maxWidth: 560)
         .background(Color(nsColor: .textBackgroundColor).opacity(0.45))
+    }
+
+    private var previewActions: some View {
+        HStack {
+            Button {
+                addBlankPage()
+            } label: {
+                Label("Add Blank Page", systemImage: "plus.square")
+            }
+            .disabled(!canAddBlankPage)
+            .help("Add a blank page after the current page")
+        }
+        .controlSize(.large)
+        .frame(maxWidth: .infinity, alignment: .center)
     }
 
     private var arrangementControl: some View {

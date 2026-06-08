@@ -17,6 +17,7 @@ struct ContentView: View {
     @State private var historyTarget = LayoutHistoryTarget()
 
     @State private var imageSlots: [ImageFile?] = []
+    @State private var minimumVisibleSlotCount = 0
     @State private var arrangementMode: ImageArrangementMode = .auto
     @AppStorage("selectedGridPreset") private var selectedGrid: GridPreset = .twoByThree
     @AppStorage("customGridColumns") private var customColumns = 2
@@ -118,7 +119,21 @@ struct ContentView: View {
         case .auto:
             return placedImageCount
         case .free:
-            return max(trimmedImageSlots(imageSlots).count, gridDimensions.capacity)
+            return max(trimmedImageSlots(imageSlots).count, minimumVisibleSlotCount, gridDimensions.capacity)
+        }
+    }
+
+    private var visibleImageSlots: [ImageFile?] {
+        switch arrangementMode {
+        case .auto:
+            return placedImages.map { Optional.some($0) }
+        case .free:
+            var slots = trimmedImageSlots(imageSlots)
+            let requiredSlotCount = max(slots.count, minimumVisibleSlotCount)
+            if slots.count < requiredSlotCount {
+                slots.append(contentsOf: Array(repeating: nil, count: requiredSlotCount - slots.count))
+            }
+            return slots
         }
     }
 
@@ -135,16 +150,7 @@ struct ContentView: View {
     }
 
     private var exportImageSlots: [PDFImageSlot?] {
-        switch arrangementMode {
-        case .auto:
-            return placedImages.map { image in
-                PDFImageSlot(url: image.url, note: image.note, rotationDegrees: image.rotationDegrees)
-            }
-        case .free:
-            return trimmedImageSlots(imageSlots).map { image in
-                image.map { PDFImageSlot(url: $0.url, note: $0.note, rotationDegrees: $0.rotationDegrees) }
-            }
-        }
+        pdfImageSlots(from: visibleImageSlots)
     }
 
     private var arrangementModeBinding: Binding<ImageArrangementMode> {
@@ -217,7 +223,7 @@ struct ContentView: View {
             noteFontWeight: noteFontWeight,
             noteFontSize: noteFontSize,
             noteAlignment: noteAlignment,
-            imageSlots: imageSlots.map { image in
+            imageSlots: visibleImageSlots.map { image in
                 image.map(LayoutProjectImageSlot.init)
             }
         )
@@ -226,6 +232,7 @@ struct ContentView: View {
     private var currentHistorySnapshot: LayoutHistorySnapshot {
         LayoutHistorySnapshot(
             imageSlots: imageSlots,
+            minimumVisibleSlotCount: minimumVisibleSlotCount,
             arrangementMode: arrangementMode,
             previewPageIndex: activePreviewPageIndex
         )
@@ -435,6 +442,7 @@ struct ContentView: View {
                 editNote: editNote,
                 rotateImage: rotateImage,
                 previewPage: previewActivePagePDF,
+                addBlankPage: addBlankPageAfterCurrentPage,
                 previousPage: {
                     previewPageIndex = max(activePreviewPageIndex - 1, 0)
                 },
@@ -502,6 +510,10 @@ struct ContentView: View {
         guard !newImages.isEmpty else { return }
 
         performUndoableLayoutChange(newImages.count == 1 ? "Add Image" : "Add Images") {
+            if placedImageCount == 0 {
+                minimumVisibleSlotCount = 0
+            }
+
             switch arrangementMode {
             case .auto:
                 imageSlots.append(contentsOf: newImages.map { Optional.some($0) })
@@ -517,8 +529,37 @@ struct ContentView: View {
     private func clearImages() {
         performUndoableLayoutChange("Clear Images") {
             imageSlots.removeAll()
+            minimumVisibleSlotCount = 0
             exportMessage = nil
             previewPageIndex = 0
+        }
+    }
+
+    private func addBlankPageAfterCurrentPage() {
+        let capacity = gridDimensions.capacity
+        guard capacity > 0, placedImageCount > 0 else { return }
+
+        let insertedPageIndex = activePreviewPageIndex + 1
+        let insertionIndex = insertedPageIndex * capacity
+
+        performUndoableLayoutChange("Add Blank Page") {
+            if arrangementMode == .auto {
+                arrangementMode = .free
+                compactImageSlots()
+            }
+
+            ensureSlotExists(insertionIndex - 1)
+            imageSlots.insert(
+                contentsOf: Array(repeating: nil, count: capacity),
+                at: insertionIndex
+            )
+            minimumVisibleSlotCount = max(
+                minimumVisibleSlotCount,
+                imageSlots.count,
+                insertionIndex + capacity
+            )
+            exportMessage = nil
+            previewPageIndex = insertedPageIndex
         }
     }
 
@@ -691,6 +732,9 @@ struct ContentView: View {
                 trimTrailingEmptySlots()
             }
             exportMessage = nil
+            if placedImageCount == 0 {
+                minimumVisibleSlotCount = 0
+            }
             previewPageIndex = activePreviewPageIndex
         }
     }
@@ -720,6 +764,7 @@ struct ContentView: View {
 
     private func compactImageSlots() {
         imageSlots = placedImages.map { Optional.some($0) }
+        minimumVisibleSlotCount = 0
     }
 
     private func trimTrailingEmptySlots() {
@@ -803,6 +848,7 @@ struct ContentView: View {
         if arrangementMode == .auto {
             compactImageSlots()
         } else {
+            minimumVisibleSlotCount = imageSlots.count
             trimTrailingEmptySlots()
         }
 
@@ -841,6 +887,7 @@ struct ContentView: View {
     private func applyHistorySnapshot(_ snapshot: LayoutHistorySnapshot) {
         arrangementMode = snapshot.arrangementMode
         imageSlots = snapshot.imageSlots
+        minimumVisibleSlotCount = snapshot.minimumVisibleSlotCount
         previewPageIndex = min(snapshot.previewPageIndex, max(pageCount - 1, 0))
         noteEditor = nil
         exportMessage = nil
@@ -1163,6 +1210,7 @@ private struct LayoutHistorySnapshot: Equatable {
     static let maximumUndoSnapshots = 20
 
     let imageSlots: [ImageFile?]
+    let minimumVisibleSlotCount: Int
     let arrangementMode: ImageArrangementMode
     let previewPageIndex: Int
 }
