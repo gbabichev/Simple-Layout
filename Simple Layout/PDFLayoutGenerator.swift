@@ -20,6 +20,7 @@ nonisolated struct PDFExportSettings: Sendable {
     let imageScaleMode: ImageScaleMode
     let showsPageNumbers: Bool
     let pageNumberPlacement: PageNumberPlacement
+    let pageNumberStart: Int
     let imageCompression: PDFCompressionPreset
     let header: HeaderSettings
     let note: NoteSettings
@@ -114,7 +115,7 @@ nonisolated enum PDFLayoutGenerator {
                 drawPageBackground(in: context, pageRect: mediaBox)
                 try drawPage(
                     imageSlots: pageImageSlots,
-                    pageNumber: pageIndex + 1,
+                    pageNumber: settings.pageNumberStart + pageIndex,
                     settings: settings,
                     context: context,
                     pageRect: mediaBox

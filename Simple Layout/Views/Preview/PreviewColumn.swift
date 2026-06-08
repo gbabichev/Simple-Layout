@@ -30,8 +30,13 @@ struct PreviewColumn: View {
     let removeImage: (Int) -> Void
     let editNote: (Int) -> Void
     let rotateImage: (Int) -> Void
+    let previewPage: () -> Void
     let previousPage: () -> Void
     let nextPage: () -> Void
+
+    private var canPreviewPage: Bool {
+        imageSlots.contains { $0 != nil }
+    }
 
     var body: some View {
         ScrollView {
@@ -55,6 +60,14 @@ struct PreviewColumn: View {
                     editNote: editNote,
                     rotateImage: rotateImage
                 )
+                .contextMenu {
+                    Button {
+                        previewPage()
+                    } label: {
+                        Label("Preview This Page", systemImage: "eye")
+                    }
+                    .disabled(!canPreviewPage)
+                }
 
                 arrangementControl
 

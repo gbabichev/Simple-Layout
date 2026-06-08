@@ -170,6 +170,10 @@ struct ContentView: View {
     }
 
     private var pdfExportSettings: PDFExportSettings {
+        makePDFExportSettings(pageNumberStart: 1)
+    }
+
+    private func makePDFExportSettings(pageNumberStart: Int) -> PDFExportSettings {
         PDFExportSettings(
             columns: gridDimensions.columns,
             rows: gridDimensions.rows,
@@ -179,6 +183,7 @@ struct ContentView: View {
             imageScaleMode: imageScaleMode,
             showsPageNumbers: showsPageNumbers,
             pageNumberPlacement: pageNumberPlacement,
+            pageNumberStart: pageNumberStart,
             imageCompression: pdfCompression,
             header: headerSettings,
             note: noteSettings
@@ -429,6 +434,7 @@ struct ContentView: View {
                 removeImage: removeImage,
                 editNote: editNote,
                 rotateImage: rotateImage,
+                previewPage: previewActivePagePDF,
                 previousPage: {
                     previewPageIndex = max(activePreviewPageIndex - 1, 0)
                 },
@@ -847,17 +853,57 @@ struct ContentView: View {
     private func previewPDF() {
         guard canGeneratePDF else { return }
 
-        isGeneratingPreview = true
+        startPDFPreview(
+            imageSlots: exportImageSlots,
+            settings: pdfExportSettings,
+            filename: "Simple Layout Preview.pdf",
+            progressTitle: "Preparing Preview"
+        )
+    }
 
-        let imageSlots = exportImageSlots
-        let settings = pdfExportSettings
+    private func previewActivePagePDF() {
+        guard canGeneratePDF else { return }
+
+        let pageNumber = activePreviewPageIndex + 1
+        let pageImageSlots = pdfImageSlots(from: previewPageImageSlots)
+        guard pageImageSlots.contains(where: { $0 != nil }) else { return }
+
+        startPDFPreview(
+            imageSlots: pageImageSlots,
+            settings: makePDFExportSettings(pageNumberStart: pageNumber),
+            filename: "Simple Layout Page \(pageNumber) Preview.pdf",
+            progressTitle: "Preparing Page Preview"
+        )
+    }
+
+    private func pdfImageSlots(from imageSlots: [ImageFile?]) -> [PDFImageSlot?] {
+        imageSlots.map { image in
+            image.map {
+                PDFImageSlot(
+                    url: $0.url,
+                    note: $0.note,
+                    rotationDegrees: $0.rotationDegrees
+                )
+            }
+        }
+    }
+
+    private func startPDFPreview(
+        imageSlots: [PDFImageSlot?],
+        settings: PDFExportSettings,
+        filename: String,
+        progressTitle: String
+    ) {
+        guard imageSlots.contains(where: { $0 != nil }) else { return }
+
+        isGeneratingPreview = true
 
         let task = Task { @MainActor in
             defer { finishPDFProgress() }
 
             do {
-                let outputURL = try quickLookPreviewURL()
-                startPDFProgressDelay(title: "Preparing Preview")
+                let outputURL = try quickLookPreviewURL(filename: filename)
+                startPDFProgressDelay(title: progressTitle)
 
                 for try await event in pdfGenerationEvents(
                     imageSlots: imageSlots,
@@ -887,7 +933,7 @@ struct ContentView: View {
         pdfGenerationTask = task
     }
 
-    private func quickLookPreviewURL() throws -> URL {
+    private func quickLookPreviewURL(filename: String) throws -> URL {
         let directoryURL = FileManager.default.temporaryDirectory.appendingPathComponent(
             "Simple Layout Quick Look",
             isDirectory: true
@@ -897,7 +943,7 @@ struct ContentView: View {
             withIntermediateDirectories: true
         )
 
-        let outputURL = directoryURL.appendingPathComponent("Simple Layout Preview.pdf")
+        let outputURL = directoryURL.appendingPathComponent(filename)
         if FileManager.default.fileExists(atPath: outputURL.path) {
             try FileManager.default.removeItem(at: outputURL)
         }
