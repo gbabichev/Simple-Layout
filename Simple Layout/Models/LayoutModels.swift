@@ -106,12 +106,12 @@ nonisolated enum ImageArrangementMode: String, CaseIterable, Identifiable, Codab
     }
 }
 
-enum ImageDragOperation: String {
+nonisolated enum ImageDragOperation: String, Sendable {
     case move
     case copy
 }
 
-struct ImageDragPayload {
+nonisolated struct ImageDragPayload: Sendable {
     let operation: ImageDragOperation
     let imageID: ImageFile.ID
 

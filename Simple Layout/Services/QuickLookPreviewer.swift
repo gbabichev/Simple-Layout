@@ -16,8 +16,8 @@ final class QuickLookPreviewer: NSObject, ObservableObject {
         previewURL = url
 
         guard let panel = QLPreviewPanel.shared() else { return }
-        panel.dataSource = self
-        panel.delegate = self
+        unsafe panel.dataSource = self
+        unsafe panel.delegate = self
         panel.reloadData()
         panel.makeKeyAndOrderFront(nil)
     }

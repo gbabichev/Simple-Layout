@@ -94,7 +94,7 @@ nonisolated enum PDFLayoutGenerator {
 
         let outputAccess = outputURL.startAccessingSecurityScopedResource()
         var mediaBox = CGRect(origin: .zero, size: settings.pageSize)
-        guard let context = CGContext(outputURL as CFURL, mediaBox: &mediaBox, nil) else {
+        guard let context = unsafe CGContext(outputURL as CFURL, mediaBox: &mediaBox, nil) else {
             if outputAccess {
                 outputURL.stopAccessingSecurityScopedResource()
             }
@@ -501,7 +501,7 @@ nonisolated enum PDFLayoutGenerator {
         let height = image.height
         guard width > 0, height > 0 else { return nil }
 
-        guard let bitmapContext = CGContext(
+        guard let bitmapContext = unsafe CGContext(
             data: nil,
             width: width,
             height: height,

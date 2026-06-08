@@ -484,14 +484,19 @@ struct ContentView: View {
     }
 
     private func formattedInches(_ value: CGFloat) -> String {
-        var text = String(format: "%.2f", Double(value))
-        while text.last == "0" {
-            text.removeLast()
+        let roundedHundredths = Int((Double(value) * 100).rounded())
+        let whole = roundedHundredths / 100
+        let fractional = abs(roundedHundredths % 100)
+
+        if fractional == 0 {
+            return "\(whole)"
         }
-        if text.last == "." {
-            text.removeLast()
+
+        if fractional.isMultiple(of: 10) {
+            return "\(whole).\(fractional / 10)"
         }
-        return text
+
+        return "\(whole).\(fractional < 10 ? "0" : "")\(fractional)"
     }
 
     private func addImages() {
