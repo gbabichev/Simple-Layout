@@ -135,3 +135,18 @@ struct MeasurementField: View {
         }
     }
 }
+
+struct ResetValueButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "arrow.counterclockwise")
+                .font(.system(size: 12, weight: .semibold))
+                .frame(width: 24, height: 24)
+        }
+        .buttonStyle(.borderless)
+        .help(title)
+    }
+}

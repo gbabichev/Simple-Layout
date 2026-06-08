@@ -13,6 +13,8 @@ struct LayoutPreview: View {
     let pageSize: CGSize
     let orientation: PageOrientation
     let cellSpacing: CGFloat
+    let pageMargin: CGFloat
+    let imageScaleMode: ImageScaleMode
     let imageSlots: [ImageFile?]
     let pageStartIndex: Int
     let pageNumber: Int
@@ -23,6 +25,7 @@ struct LayoutPreview: View {
     let placeImage: (ImageDragPayload, Int) -> Void
     let removeImage: (Int) -> Void
     let editNote: (Int) -> Void
+    let rotateImage: (Int) -> Void
 
     private var previewAspectRatio: CGFloat {
         guard pageSize.height > 0 else { return 8.5 / 11.0 }
@@ -95,11 +98,13 @@ struct LayoutPreview: View {
                         PreviewGridSlot(
                             image: imageSlots.indices.contains(index) ? imageSlots[index] : nil,
                             destinationIndex: pageStartIndex + index,
+                            imageScaleMode: imageScaleMode,
                             note: note,
                             noteFontSize: notePreviewFontSize,
                             placeImage: placeImage,
                             removeImage: removeImage,
-                            editNote: editNote
+                            editNote: editNote,
+                            rotateImage: rotateImage
                         )
                         .frame(width: slotRect.width, height: slotRect.height)
                         .position(x: slotRect.midX, y: slotRect.midY)
@@ -115,8 +120,8 @@ struct LayoutPreview: View {
                     .font(.system(size: pageNumberPreviewFontSize, weight: .regular))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
-                    .padding(.horizontal, max(36 * previewScale, 12))
-                    .padding(.bottom, max(18 * previewScale, 8))
+                    .padding(.horizontal, max(pageMargin * previewScale, 0))
+                    .padding(.bottom, max(pageMargin * previewScale / 2, 0))
             }
         }
         .aspectRatio(previewAspectRatio, contentMode: .fit)
@@ -125,7 +130,7 @@ struct LayoutPreview: View {
     }
 
     private func previewLayout(in size: CGSize) -> PreviewPageLayout {
-        let margin = max(36 * previewScale, 12)
+        let margin = max(pageMargin * previewScale, 0)
         let contentWidth = max(size.width - margin * 2, 1)
         var gridMinY = margin
         var headerRect: CGRect?
@@ -204,11 +209,13 @@ private struct PreviewPageLayout {
 private struct PreviewGridSlot: View {
     let image: ImageFile?
     let destinationIndex: Int
+    let imageScaleMode: ImageScaleMode
     let note: NoteSettings
     let noteFontSize: CGFloat
     let placeImage: (ImageDragPayload, Int) -> Void
     let removeImage: (Int) -> Void
     let editNote: (Int) -> Void
+    let rotateImage: (Int) -> Void
 
     @State private var isDropTargeted = false
     @State private var isHovered = false
@@ -218,6 +225,7 @@ private struct PreviewGridSlot: View {
             if let image {
                 PreviewImageCell(
                     image: image,
+                    imageScaleMode: imageScaleMode,
                     note: note,
                     noteFontSize: noteFontSize
                 )
@@ -252,17 +260,31 @@ private struct PreviewGridSlot: View {
 
                     Spacer()
 
-                    Button {
-                        removeImage(destinationIndex)
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 18, height: 18)
-                            .background(Color.black.opacity(0.72), in: Circle())
+                    HStack(spacing: 5) {
+                        Button {
+                            rotateImage(destinationIndex)
+                        } label: {
+                            Image(systemName: "rotate.right")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 18, height: 18)
+                                .background(Color.black.opacity(0.72), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .help("Rotate image")
+
+                        Button {
+                            removeImage(destinationIndex)
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 18, height: 18)
+                                .background(Color.black.opacity(0.72), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .help("Remove image")
                     }
-                    .buttonStyle(.plain)
-                    .help("Remove image")
                 }
                 .padding(5)
             }
@@ -306,6 +328,7 @@ private struct PreviewGridSlot: View {
 
 private struct PreviewImageCell: View {
     let image: ImageFile
+    let imageScaleMode: ImageScaleMode
     let note: NoteSettings
     let noteFontSize: CGFloat
 
@@ -315,10 +338,28 @@ private struct PreviewImageCell: View {
                 .fill(Color.white)
 
             if let loadedImage = loadImage() {
-                Image(nsImage: loadedImage)
-                    .resizable()
-                    .scaledToFit()
-                    .padding(3)
+                GeometryReader { proxy in
+                    let availableSize = CGSize(
+                        width: max(proxy.size.width - 6, 1),
+                        height: max(proxy.size.height - 6, 1)
+                    )
+                    let drawSize = previewDrawSize(
+                        for: loadedImage.size,
+                        in: availableSize,
+                        rotationDegrees: image.normalizedRotationDegrees
+                    )
+
+                    Image(nsImage: loadedImage)
+                        .resizable()
+                        .frame(width: drawSize.width, height: drawSize.height)
+                        .rotationEffect(.degrees(Double(image.normalizedRotationDegrees)))
+                        .frame(
+                            width: availableSize.width,
+                            height: availableSize.height
+                        )
+                        .clipped()
+                        .padding(3)
+                }
             } else {
                 Image(systemName: "photo")
                     .foregroundStyle(.secondary)
@@ -360,5 +401,48 @@ private struct PreviewImageCell: View {
         }
 
         return NSImage(contentsOf: image.url)
+    }
+
+    private func previewDrawSize(
+        for imageSize: CGSize,
+        in containerSize: CGSize,
+        rotationDegrees: Int
+    ) -> CGSize {
+        guard imageSize.width > 0, imageSize.height > 0 else {
+            return containerSize
+        }
+
+        let rotatedImageSize = rotatedSize(for: imageSize, rotationDegrees: rotationDegrees)
+        let scale: CGFloat
+        switch imageScaleMode {
+        case .fit:
+            scale = min(
+                containerSize.width / rotatedImageSize.width,
+                containerSize.height / rotatedImageSize.height
+            )
+        case .fill:
+            scale = max(
+                containerSize.width / rotatedImageSize.width,
+                containerSize.height / rotatedImageSize.height
+            )
+        }
+        let rotatedDrawSize = CGSize(
+            width: rotatedImageSize.width * scale,
+            height: rotatedImageSize.height * scale
+        )
+
+        if rotationDegrees == 90 || rotationDegrees == 270 {
+            return CGSize(width: rotatedDrawSize.height, height: rotatedDrawSize.width)
+        }
+
+        return rotatedDrawSize
+    }
+
+    private func rotatedSize(for imageSize: CGSize, rotationDegrees: Int) -> CGSize {
+        if rotationDegrees == 90 || rotationDegrees == 270 {
+            return CGSize(width: imageSize.height, height: imageSize.width)
+        }
+
+        return imageSize
     }
 }

@@ -21,7 +21,9 @@ struct ContentView: View {
     @AppStorage("selectedGridPreset") private var selectedGrid: GridPreset = .twoByThree
     @AppStorage("customGridColumns") private var customColumns = 2
     @AppStorage("customGridRows") private var customRows = 2
-    @AppStorage("imageTilePadding") private var imageTilePadding = 12.0
+    @AppStorage("imageTilePadding") private var imageTilePadding = LayoutDefaults.imageTilePadding
+    @AppStorage("pageMargin") private var pageMargin = LayoutDefaults.pageMargin
+    @AppStorage("imageScaleMode") private var imageScaleMode: ImageScaleMode = .fit
     @AppStorage("selectedPageSize") private var selectedPageSize: PageSizePreset = .letter
     @AppStorage("pageOrientation") private var orientation: PageOrientation = .portrait
     @AppStorage("customPageWidth") private var customPageWidth = 8.5
@@ -32,12 +34,12 @@ struct ContentView: View {
     @State private var headerText = ""
     @AppStorage("headerFontFamily") private var headerFontFamily: HeaderFontFamily = .system
     @AppStorage("headerFontWeight") private var headerFontWeight: HeaderFontWeight = .semibold
-    @AppStorage("headerFontSize") private var headerFontSize = 18.0
+    @AppStorage("headerFontSize") private var headerFontSize = LayoutDefaults.headerFontSize
     @AppStorage("headerAlignment") private var headerAlignment: HeaderAlignment = .center
     @AppStorage("showsHeaderRule") private var showsHeaderRule = true
     @AppStorage("noteFontFamily") private var noteFontFamily: HeaderFontFamily = .system
     @AppStorage("noteFontWeight") private var noteFontWeight: HeaderFontWeight = .semibold
-    @AppStorage("noteFontSize") private var noteFontSize = 10.0
+    @AppStorage("noteFontSize") private var noteFontSize = LayoutDefaults.noteFontSize
     @AppStorage("noteAlignment") private var noteAlignment: HeaderAlignment = .center
     @State private var exportMessage: String?
     @State private var alert: AppAlert?
@@ -131,11 +133,11 @@ struct ContentView: View {
         switch arrangementMode {
         case .auto:
             return placedImages.map { image in
-                PDFImageSlot(url: image.url, note: image.note)
+                PDFImageSlot(url: image.url, note: image.note, rotationDegrees: image.rotationDegrees)
             }
         case .free:
             return trimmedImageSlots(imageSlots).map { image in
-                image.map { PDFImageSlot(url: $0.url, note: $0.note) }
+                image.map { PDFImageSlot(url: $0.url, note: $0.note, rotationDegrees: $0.rotationDegrees) }
             }
         }
     }
@@ -168,6 +170,8 @@ struct ContentView: View {
             rows: gridDimensions.rows,
             pageSize: currentPageSize,
             cellSpacing: CGFloat(imageTilePadding),
+            margin: CGFloat(pageMargin),
+            imageScaleMode: imageScaleMode,
             showsPageNumbers: showsPageNumbers,
             pageNumberPlacement: pageNumberPlacement,
             imageCompression: pdfCompression,
@@ -184,6 +188,8 @@ struct ContentView: View {
             customColumns: customColumns,
             customRows: customRows,
             imageTilePadding: imageTilePadding,
+            pageMargin: pageMargin,
+            imageScaleMode: imageScaleMode,
             selectedPageSize: selectedPageSize,
             orientation: orientation,
             customPageWidth: customPageWidth,
@@ -227,6 +233,7 @@ struct ContentView: View {
                 canMoveDown: canMoveImageDown,
                 moveUp: { moveImage(from: $0, to: $0 - 1) },
                 moveDown: { moveImage(from: $0, to: $0 + 1) },
+                rotate: rotateImage,
                 remove: removeImage
             )
             .navigationSplitViewColumnWidth(min: 200, ideal: 200, max: 440)
@@ -390,6 +397,8 @@ struct ContentView: View {
                 pageSize: currentPageSize,
                 orientation: orientation,
                 cellSpacing: CGFloat(imageTilePadding),
+                pageMargin: CGFloat(pageMargin),
+                imageScaleMode: imageScaleMode,
                 imageSlots: previewPageImageSlots,
                 arrangementMode: arrangementModeBinding,
                 activePageIndex: activePreviewPageIndex,
@@ -405,6 +414,7 @@ struct ContentView: View {
                 placeImage: placeImage,
                 removeImage: removeImage,
                 editNote: editNote,
+                rotateImage: rotateImage,
                 previousPage: {
                     previewPageIndex = max(activePreviewPageIndex - 1, 0)
                 },
@@ -420,6 +430,8 @@ struct ContentView: View {
                 customColumns: $customColumns,
                 customRows: $customRows,
                 imageTilePadding: $imageTilePadding,
+                pageMargin: $pageMargin,
+                imageScaleMode: $imageScaleMode,
                 selectedPageSize: $selectedPageSize,
                 customPageWidth: $customPageWidth,
                 customPageHeight: $customPageHeight,
@@ -587,7 +599,12 @@ struct ContentView: View {
         var packedImages = placedImages
         let safeDestination = min(max(destination, 0), packedImages.count)
         packedImages.insert(
-            ImageFile(url: image.url, note: image.note, bookmarkData: image.bookmarkData),
+            ImageFile(
+                url: image.url,
+                note: image.note,
+                bookmarkData: image.bookmarkData,
+                rotationDegrees: image.rotationDegrees
+            ),
             at: safeDestination
         )
         imageSlots = packedImages.map { Optional.some($0) }
@@ -599,7 +616,12 @@ struct ContentView: View {
         guard destination >= 0 else { return }
 
         ensureSlotExists(destination)
-        let copiedImage = ImageFile(url: image.url, note: image.note, bookmarkData: image.bookmarkData)
+        let copiedImage = ImageFile(
+            url: image.url,
+            note: image.note,
+            bookmarkData: image.bookmarkData,
+            rotationDegrees: image.rotationDegrees
+        )
         if imageSlots[destination] == nil {
             imageSlots[destination] = copiedImage
         } else {
@@ -621,6 +643,16 @@ struct ContentView: View {
         let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
         performUndoableLayoutChange(trimmedNote.isEmpty ? "Remove Note" : "Edit Note") {
             image.note = trimmedNote
+            imageSlots[index] = image
+            exportMessage = nil
+        }
+    }
+
+    private func rotateImage(at index: Int) {
+        guard imageSlots.indices.contains(index), var image = imageSlots[index] else { return }
+
+        performUndoableLayoutChange("Rotate Image") {
+            image.rotationDegrees = (image.normalizedRotationDegrees + 90) % 360
             imageSlots[index] = image
             exportMessage = nil
         }
@@ -725,6 +757,8 @@ struct ContentView: View {
         customColumns = project.customColumns
         customRows = project.customRows
         imageTilePadding = project.imageTilePadding
+        pageMargin = project.pageMargin
+        imageScaleMode = project.imageScaleMode
         selectedPageSize = project.selectedPageSize
         orientation = project.orientation
         customPageWidth = project.customPageWidth

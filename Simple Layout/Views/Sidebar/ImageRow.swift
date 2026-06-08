@@ -14,11 +14,12 @@ struct ImageRow: View {
     let canMoveDown: Bool
     let moveUp: () -> Void
     let moveDown: () -> Void
+    let rotate: () -> Void
     let remove: () -> Void
 
     var body: some View {
         HStack(spacing: 10) {
-            ThumbnailView(url: image.url)
+            ThumbnailView(image: image)
                 .frame(width: 44, height: 44)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
 
@@ -46,6 +47,11 @@ struct ImageRow: View {
                 .disabled(!canMoveDown)
                 .help("Move down")
 
+                Button(action: rotate) {
+                    Image(systemName: "rotate.right")
+                }
+                .help("Rotate")
+
                 Button(action: remove) {
                     Image(systemName: "trash")
                 }
@@ -63,14 +69,15 @@ struct ImageRow: View {
 }
 
 private struct ThumbnailView: View {
-    let url: URL
+    let image: ImageFile
 
     var body: some View {
         Group {
-            if let image = loadImage() {
-                Image(nsImage: image)
+            if let thumbnail = loadImage() {
+                Image(nsImage: thumbnail)
                     .resizable()
                     .scaledToFill()
+                    .rotationEffect(.degrees(Double(image.normalizedRotationDegrees)))
             } else {
                 ZStack {
                     Color(nsColor: .quaternaryLabelColor)
@@ -82,13 +89,13 @@ private struct ThumbnailView: View {
     }
 
     private func loadImage() -> NSImage? {
-        let accessed = url.startAccessingSecurityScopedResource()
+        let accessed = image.url.startAccessingSecurityScopedResource()
         defer {
             if accessed {
-                url.stopAccessingSecurityScopedResource()
+                image.url.stopAccessingSecurityScopedResource()
             }
         }
 
-        return NSImage(contentsOf: url)
+        return NSImage(contentsOf: image.url)
     }
 }

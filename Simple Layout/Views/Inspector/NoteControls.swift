@@ -43,6 +43,10 @@ struct NoteControls: View {
                             Text("\(Int(noteFontSize)) pt")
                                 .monospacedDigit()
                                 .frame(width: 54, alignment: .trailing)
+
+                            ResetValueButton(title: "Reset note font size") {
+                                noteFontSize = LayoutDefaults.noteFontSize
+                            }
                         }
                     }
                 }

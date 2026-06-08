@@ -14,16 +14,25 @@ struct AppAlert: Identifiable {
     let message: String
 }
 
+nonisolated enum LayoutDefaults {
+    static let imageTilePadding = 12.0
+    static let pageMargin = 36.0
+    static let headerFontSize = 18.0
+    static let noteFontSize = 10.0
+}
+
 nonisolated struct ImageFile: Identifiable, Hashable {
     let id = UUID()
     let url: URL
     var note = ""
     var bookmarkData: Data?
+    var rotationDegrees = 0
 
-    init(url: URL, note: String = "", bookmarkData: Data? = nil) {
+    init(url: URL, note: String = "", bookmarkData: Data? = nil, rotationDegrees: Int = 0) {
         self.url = url
         self.note = note
         self.bookmarkData = bookmarkData
+        self.rotationDegrees = rotationDegrees
     }
 
     var trimmedNote: String {
@@ -32,6 +41,11 @@ nonisolated struct ImageFile: Identifiable, Hashable {
 
     var hasNote: Bool {
         !trimmedNote.isEmpty
+    }
+
+    var normalizedRotationDegrees: Int {
+        let normalizedDegrees = ((rotationDegrees % 360) + 360) % 360
+        return (normalizedDegrees / 90) * 90
     }
 }
 
@@ -56,10 +70,12 @@ struct ImageNoteEditorState: Identifiable {
 struct PDFImageSlot {
     let url: URL
     let note: String
+    let rotationDegrees: Int
 
-    init(url: URL, note: String = "") {
+    init(url: URL, note: String = "", rotationDegrees: Int = 0) {
         self.url = url
         self.note = note
+        self.rotationDegrees = rotationDegrees
     }
 
     var trimmedNote: String {
@@ -68,6 +84,11 @@ struct PDFImageSlot {
 
     var hasNote: Bool {
         !trimmedNote.isEmpty
+    }
+
+    var normalizedRotationDegrees: Int {
+        let normalizedDegrees = ((rotationDegrees % 360) + 360) % 360
+        return (normalizedDegrees / 90) * 90
     }
 }
 
@@ -314,6 +335,27 @@ nonisolated enum PDFCompressionPreset: String, CaseIterable, Identifiable, Codab
         case .original: 1
         case .balanced: 0.82
         case .smallFile: 0.62
+        }
+    }
+}
+
+nonisolated enum ImageScaleMode: String, CaseIterable, Identifiable, Codable {
+    case fit
+    case fill
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .fit: "Fit"
+        case .fill: "Fill"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .fit: "Show the full image inside each tile."
+        case .fill: "Fill each tile and crop overflow."
         }
     }
 }

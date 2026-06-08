@@ -13,6 +13,7 @@ struct ImageSidebarView: View {
     let canMoveDown: (Int) -> Bool
     let moveUp: (Int) -> Void
     let moveDown: (Int) -> Void
+    let rotate: (Int) -> Void
     let remove: (Int) -> Void
 
     var body: some View {
@@ -33,6 +34,7 @@ struct ImageSidebarView: View {
                             canMoveDown: canMoveDown(placement.slotIndex),
                             moveUp: { moveUp(placement.slotIndex) },
                             moveDown: { moveDown(placement.slotIndex) },
+                            rotate: { rotate(placement.slotIndex) },
                             remove: { remove(placement.slotIndex) }
                         )
                         .listRowBackground(Color.clear)

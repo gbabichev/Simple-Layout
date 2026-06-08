@@ -49,6 +49,10 @@ struct HeaderControls: View {
                             Text("\(Int(headerFontSize)) pt")
                                 .monospacedDigit()
                                 .frame(width: 54, alignment: .trailing)
+
+                            ResetValueButton(title: "Reset header font size") {
+                                headerFontSize = LayoutDefaults.headerFontSize
+                            }
                         }
                     }
                 }

@@ -12,6 +12,8 @@ struct InspectorColumn: View {
     @Binding var customColumns: Int
     @Binding var customRows: Int
     @Binding var imageTilePadding: Double
+    @Binding var pageMargin: Double
+    @Binding var imageScaleMode: ImageScaleMode
     @Binding var selectedPageSize: PageSizePreset
     @Binding var customPageWidth: Double
     @Binding var customPageHeight: Double
@@ -40,7 +42,9 @@ struct InspectorColumn: View {
                         selectedGrid: $selectedGrid,
                         customColumns: $customColumns,
                         customRows: $customRows,
-                        imageTilePadding: $imageTilePadding
+                        imageTilePadding: $imageTilePadding,
+                        pageMargin: $pageMargin,
+                        imageScaleMode: $imageScaleMode
                     )
                 }
 

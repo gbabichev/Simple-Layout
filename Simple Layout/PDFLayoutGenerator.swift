@@ -16,13 +16,14 @@ struct PDFExportSettings {
     let rows: Int
     let pageSize: CGSize
     let cellSpacing: CGFloat
+    let margin: CGFloat
+    let imageScaleMode: ImageScaleMode
     let showsPageNumbers: Bool
     let pageNumberPlacement: PageNumberPlacement
     let imageCompression: PDFCompressionPreset
     let header: HeaderSettings
     let note: NoteSettings
 
-    let margin: CGFloat = 36
     let minimumHeaderHeight: CGFloat = 40
     let headerSpacing: CGFloat = 16
     let pageNumberFontSize: CGFloat = 9
@@ -154,9 +155,9 @@ enum PDFLayoutGenerator {
 
             let imageRect = cellRect.insetBy(dx: settings.imageTilePadding, dy: settings.imageTilePadding)
             try drawImage(
-                at: imageSlot.url,
+                imageSlot,
                 in: imageRect,
-                compression: settings.imageCompression
+                settings: settings
             )
             if imageSlot.hasNote {
                 drawImageNote(imageSlot.trimmedNote, in: cellRect, settings: settings)
@@ -319,10 +320,11 @@ enum PDFLayoutGenerator {
     }
 
     private static func drawImage(
-        at imageURL: URL,
+        _ imageSlot: PDFImageSlot,
         in cellRect: CGRect,
-        compression: PDFCompressionPreset
+        settings: PDFExportSettings
     ) throws {
+        let imageURL = imageSlot.url
         let accessed = imageURL.startAccessingSecurityScopedResource()
         defer {
             if accessed {
@@ -334,15 +336,46 @@ enum PDFLayoutGenerator {
             throw PDFLayoutError.couldNotLoadImage(imageURL.lastPathComponent)
         }
 
-        let drawRect = aspectFitRect(for: image.size, in: cellRect)
+        let rotationDegrees = imageSlot.normalizedRotationDegrees
+        let rotatedSize = rotatedImageSize(image.size, rotationDegrees: rotationDegrees)
+        let drawRect = aspectRect(for: rotatedSize, in: cellRect, mode: settings.imageScaleMode)
+        let unrotatedDrawSize = unrotatedDrawSize(for: drawRect.size, rotationDegrees: rotationDegrees)
         let outputImage = optimizedImage(
             at: imageURL,
-            targetPointSize: drawRect.size,
-            compression: compression
+            targetPointSize: unrotatedDrawSize,
+            compression: settings.imageCompression
         ) ?? image
 
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+
+        NSBezierPath(rect: cellRect).addClip()
+
+        if rotationDegrees == 0 {
+            outputImage.draw(
+                in: drawRect,
+                from: .zero,
+                operation: .sourceOver,
+                fraction: 1.0,
+                respectFlipped: false,
+                hints: [.interpolation: NSImageInterpolation.high]
+            )
+            return
+        }
+
+        let transform = NSAffineTransform()
+        transform.translateX(by: drawRect.midX, yBy: drawRect.midY)
+        transform.rotate(byDegrees: -CGFloat(rotationDegrees))
+        transform.concat()
+
+        let rotatedDrawRect = CGRect(
+            x: -unrotatedDrawSize.width / 2,
+            y: -unrotatedDrawSize.height / 2,
+            width: unrotatedDrawSize.width,
+            height: unrotatedDrawSize.height
+        )
         outputImage.draw(
-            in: drawRect,
+            in: rotatedDrawRect,
             from: .zero,
             operation: .sourceOver,
             fraction: 1.0,
@@ -455,8 +488,14 @@ enum PDFLayoutGenerator {
         return data as Data
     }
 
-    private static func aspectFitRect(for imageSize: CGSize, in container: CGRect) -> CGRect {
-        let scale = min(container.width / imageSize.width, container.height / imageSize.height)
+    private static func aspectRect(for imageSize: CGSize, in container: CGRect, mode: ImageScaleMode) -> CGRect {
+        let scale: CGFloat
+        switch mode {
+        case .fit:
+            scale = min(container.width / imageSize.width, container.height / imageSize.height)
+        case .fill:
+            scale = max(container.width / imageSize.width, container.height / imageSize.height)
+        }
         let drawSize = CGSize(
             width: imageSize.width * scale,
             height: imageSize.height * scale
@@ -468,6 +507,22 @@ enum PDFLayoutGenerator {
             width: drawSize.width,
             height: drawSize.height
         )
+    }
+
+    private static func rotatedImageSize(_ size: CGSize, rotationDegrees: Int) -> CGSize {
+        if rotationDegrees == 90 || rotationDegrees == 270 {
+            CGSize(width: size.height, height: size.width)
+        } else {
+            size
+        }
+    }
+
+    private static func unrotatedDrawSize(for rotatedSize: CGSize, rotationDegrees: Int) -> CGSize {
+        if rotationDegrees == 90 || rotationDegrees == 270 {
+            CGSize(width: rotatedSize.height, height: rotatedSize.width)
+        } else {
+            rotatedSize
+        }
     }
 }
 

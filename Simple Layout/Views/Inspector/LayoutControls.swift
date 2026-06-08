@@ -12,6 +12,8 @@ struct LayoutControls: View {
     @Binding var customColumns: Int
     @Binding var customRows: Int
     @Binding var imageTilePadding: Double
+    @Binding var pageMargin: Double
+    @Binding var imageScaleMode: ImageScaleMode
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -42,6 +44,32 @@ struct LayoutControls: View {
                 }
             }
 
+            SettingsRow("Image Fit", subtitle: imageScaleMode.subtitle) {
+                Picker("Image Fit", selection: $imageScaleMode) {
+                    ForEach(ImageScaleMode.allCases) { mode in
+                        Text(mode.label).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 160)
+            }
+
+            SettingsRow("Margins", subtitle: "Space between the page edge and content.") {
+                HStack(spacing: 12) {
+                    Slider(value: $pageMargin, in: 0...108, step: 1)
+                        .frame(width: 200)
+
+                    Text("\(Int(pageMargin)) pt")
+                        .monospacedDigit()
+                        .frame(width: 48, alignment: .trailing)
+
+                    ResetValueButton(title: "Reset margins") {
+                        pageMargin = LayoutDefaults.pageMargin
+                    }
+                }
+            }
+
             SettingsRow("Padding", subtitle: "Space between image tiles.") {
                 HStack(spacing: 12) {
                     Slider(value: $imageTilePadding, in: 0...36, step: 1)
@@ -50,6 +78,10 @@ struct LayoutControls: View {
                     Text("\(Int(imageTilePadding)) pt")
                         .monospacedDigit()
                         .frame(width: 48, alignment: .trailing)
+
+                    ResetValueButton(title: "Reset padding") {
+                        imageTilePadding = LayoutDefaults.imageTilePadding
+                    }
                 }
             }
         }

@@ -12,6 +12,8 @@ struct PreviewColumn: View {
     let pageSize: CGSize
     let orientation: PageOrientation
     let cellSpacing: CGFloat
+    let pageMargin: CGFloat
+    let imageScaleMode: ImageScaleMode
     let imageSlots: [ImageFile?]
     @Binding var arrangementMode: ImageArrangementMode
     let activePageIndex: Int
@@ -27,6 +29,7 @@ struct PreviewColumn: View {
     let placeImage: (ImageDragPayload, Int) -> Void
     let removeImage: (Int) -> Void
     let editNote: (Int) -> Void
+    let rotateImage: (Int) -> Void
     let previousPage: () -> Void
     let nextPage: () -> Void
 
@@ -38,6 +41,8 @@ struct PreviewColumn: View {
                     pageSize: pageSize,
                     orientation: orientation,
                     cellSpacing: cellSpacing,
+                    pageMargin: pageMargin,
+                    imageScaleMode: imageScaleMode,
                     imageSlots: imageSlots,
                     pageStartIndex: pageStartIndex,
                     pageNumber: activePageIndex + 1,
@@ -47,7 +52,8 @@ struct PreviewColumn: View {
                     note: note,
                     placeImage: placeImage,
                     removeImage: removeImage,
-                    editNote: editNote
+                    editNote: editNote,
+                    rotateImage: rotateImage
                 )
 
                 arrangementControl
