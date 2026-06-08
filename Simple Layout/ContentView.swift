@@ -14,6 +14,7 @@ struct ContentView: View {
     @EnvironmentObject private var aboutController: AboutOverlayController
     @EnvironmentObject private var updateCenter: AppUpdateCenter
     @StateObject private var quickLookPreviewer = QuickLookPreviewer()
+    @StateObject private var pdfPrintController = PDFPrintController()
     @State private var historyTarget = LayoutHistoryTarget()
 
     @State private var imageSlots: [ImageFile?] = []
@@ -47,6 +48,7 @@ struct ContentView: View {
     @State private var exportDocument = PDFExportDocument()
     @State private var layoutProjectDocument = LayoutProjectDocument()
     @State private var isExporting = false
+    @State private var isPrinting = false
     @State private var pdfGenerationTask: Task<Void, Never>?
     @State private var pdfGenerationProgress: PDFExportProgress?
     @State private var pdfProgressTitle = "Exporting PDF"
@@ -239,7 +241,7 @@ struct ContentView: View {
     }
 
     private var canGeneratePDF: Bool {
-        placedImageCount > 0 && !isExporting && !isGeneratingPreview
+        placedImageCount > 0 && !isExporting && !isGeneratingPreview && !isPrinting
     }
 
     var body: some View {
@@ -414,6 +416,13 @@ struct ContentView: View {
         .onOpenURL { url in
             openProject(at: url)
         }
+        .focusedSceneValue(
+            \.layoutPrintCommand,
+            LayoutPrintCommand(
+                canPrint: canGeneratePDF,
+                print: printPDF
+            )
+        )
     }
 
     private var settingsView: some View {
@@ -985,6 +994,50 @@ struct ContentView: View {
         pdfGenerationTask = task
     }
 
+    private func printPDF() {
+        guard canGeneratePDF else { return }
+
+        isPrinting = true
+
+        let imageSlots = exportImageSlots
+        let settings = pdfExportSettings
+
+        let task = Task { @MainActor in
+            defer { finishPDFProgress() }
+
+            do {
+                let outputURL = try temporaryPrintURL()
+                startPDFProgressDelay(title: "Preparing Print")
+
+                for try await event in pdfGenerationEvents(
+                    imageSlots: imageSlots,
+                    settings: settings,
+                    outputURL: outputURL,
+                    includesOutputData: false
+                ) {
+                    try Task.checkCancellation()
+
+                    switch event {
+                    case .progress(let progress):
+                        pdfGenerationProgress = progress
+                    case .finished:
+                        hidePDFProgressOverlay()
+                        try pdfPrintController.print(url: outputURL)
+                    }
+                }
+            } catch is CancellationError {
+                exportMessage = nil
+            } catch {
+                alert = AppAlert(
+                    title: "Print Failed",
+                    message: error.localizedDescription
+                )
+            }
+        }
+
+        pdfGenerationTask = task
+    }
+
     private func quickLookPreviewURL(filename: String) throws -> URL {
         let directoryURL = FileManager.default.temporaryDirectory.appendingPathComponent(
             "Simple Layout Quick Look",
@@ -996,6 +1049,24 @@ struct ContentView: View {
         )
 
         let outputURL = directoryURL.appendingPathComponent(filename)
+        if FileManager.default.fileExists(atPath: outputURL.path) {
+            try FileManager.default.removeItem(at: outputURL)
+        }
+
+        return outputURL
+    }
+
+    private func temporaryPrintURL() throws -> URL {
+        let directoryURL = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "Simple Layout Print",
+            isDirectory: true
+        )
+        try FileManager.default.createDirectory(
+            at: directoryURL,
+            withIntermediateDirectories: true
+        )
+
+        let outputURL = directoryURL.appendingPathComponent("Simple Layout Print.pdf")
         if FileManager.default.fileExists(atPath: outputURL.path) {
             try FileManager.default.removeItem(at: outputURL)
         }
@@ -1085,9 +1156,16 @@ struct ContentView: View {
         isShowingPDFProgress = false
         pdfProgressDelayTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(650))
-            guard !Task.isCancelled, isExporting || isGeneratingPreview else { return }
+            guard !Task.isCancelled, isExporting || isGeneratingPreview || isPrinting else { return }
             isShowingPDFProgress = true
         }
+    }
+
+    private func hidePDFProgressOverlay() {
+        pdfProgressDelayTask?.cancel()
+        pdfProgressDelayTask = nil
+        pdfGenerationProgress = nil
+        isShowingPDFProgress = false
     }
 
     private func cancelPDFGeneration() {
@@ -1103,6 +1181,7 @@ struct ContentView: View {
         isShowingPDFProgress = false
         isExporting = false
         isGeneratingPreview = false
+        isPrinting = false
     }
 
     private func temporaryExportURL() throws -> URL {

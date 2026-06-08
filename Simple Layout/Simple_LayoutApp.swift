@@ -29,11 +29,20 @@ struct Simple_LayoutApp: App {
 
 private struct SimpleLayoutCommands: Commands {
     @Environment(\.undoManager) private var undoManager
+    @FocusedValue(\.layoutPrintCommand) private var layoutPrintCommand
 
     @ObservedObject var aboutController: AboutOverlayController
     @ObservedObject var updateCenter: AppUpdateCenter
 
     var body: some Commands {
+        CommandGroup(replacing: .printItem) {
+            Button("Print…") {
+                layoutPrintCommand?.print()
+            }
+            .keyboardShortcut("p", modifiers: [.command])
+            .disabled(!(layoutPrintCommand?.canPrint ?? false))
+        }
+
         CommandGroup(replacing: .undoRedo) {
             Button(undoManager?.undoMenuItemTitle ?? "Undo") {
                 undoManager?.undo()
