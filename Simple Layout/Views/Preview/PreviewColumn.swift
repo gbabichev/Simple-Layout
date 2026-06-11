@@ -74,39 +74,35 @@ struct PreviewColumn: View {
             .padding(32)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(minWidth: 360, idealWidth: 460, maxWidth: 560)
+        .frame(minWidth: 460, idealWidth: 520, maxWidth: 580)
         .background(Color(nsColor: .textBackgroundColor).opacity(0.45))
     }
 
     private var previewPager: some View {
         VStack(spacing: 12) {
-            HStack(spacing: 14) {
-                Button {
-                    previousPage()
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 15, weight: .semibold))
-                        .frame(width: 28, height: 28)
-                }
-                .buttonStyle(.plain)
-                .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 7))
-                .disabled(activePageIndex == 0)
-                .help("Previous preview page")
-
+            ZStack {
                 previewSheet
 
-                Button {
-                    nextPage()
-                } label: {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 15, weight: .semibold))
-                        .frame(width: 28, height: 28)
+                HStack {
+                    pageNavigationButton(
+                        systemImage: "chevron.left",
+                        isDisabled: activePageIndex == 0,
+                        help: "Previous preview page",
+                        action: previousPage
+                    )
+
+                    Spacer()
+
+                    pageNavigationButton(
+                        systemImage: "chevron.right",
+                        isDisabled: activePageIndex >= pageCount - 1,
+                        help: "Next preview page",
+                        action: nextPage
+                    )
                 }
-                .buttonStyle(.plain)
-                .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 7))
-                .disabled(activePageIndex >= pageCount - 1)
-                .help("Next preview page")
+                .padding(.horizontal, 4)
             }
+            .frame(width: previewPagerWidth)
             .frame(maxWidth: .infinity, alignment: .center)
 
             Text("Preview page \(activePageIndex + 1) of \(max(pageCount, 1))")
@@ -115,6 +111,27 @@ struct PreviewColumn: View {
                 .monospacedDigit()
                 .frame(maxWidth: .infinity, alignment: .center)
         }
+    }
+
+    private var previewPagerWidth: CGFloat {
+        (orientation == .portrait ? 310 : 390) + 72
+    }
+
+    private func pageNavigationButton(
+        systemImage: String,
+        isDisabled: Bool,
+        help: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 15, weight: .semibold))
+                .frame(width: 28, height: 28)
+        }
+        .buttonStyle(.plain)
+        .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 7))
+        .disabled(isDisabled)
+        .help(help)
     }
 
     private var previewSheet: some View {

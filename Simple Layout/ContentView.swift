@@ -285,7 +285,7 @@ struct ContentView: View {
                 .navigationTitle("Simple Layout")
                 .navigationSubtitle(layoutNavigationSubtitle)
         }
-        .frame(minWidth: 1180, minHeight: 640)
+        .frame(minWidth: 1320, minHeight: 640)
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
                 Button {

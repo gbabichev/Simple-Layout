@@ -82,8 +82,8 @@ struct InspectorColumn: View {
                 }
             }
             .padding(22)
-            .frame(maxWidth: 540, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(minWidth: 500, idealWidth: 520)
+        .frame(minWidth: 420, idealWidth: 520, maxWidth: .infinity, alignment: .leading)
     }
 }
