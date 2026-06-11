@@ -13,7 +13,7 @@ struct Simple_LayoutApp: App {
     @StateObject private var updateCenter = AppUpdateCenter.shared
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: "main") {
             ContentView()
                 .environmentObject(aboutController)
                 .environmentObject(updateCenter)
@@ -29,29 +29,132 @@ struct Simple_LayoutApp: App {
 
 private struct SimpleLayoutCommands: Commands {
     @Environment(\.undoManager) private var undoManager
+    @Environment(\.openWindow) private var openWindow
+    @FocusedValue(\.layoutFileCommand) private var layoutFileCommand
+    @FocusedValue(\.layoutPageCommand) private var layoutPageCommand
     @FocusedValue(\.layoutPrintCommand) private var layoutPrintCommand
 
     @ObservedObject var aboutController: AboutOverlayController
     @ObservedObject var updateCenter: AppUpdateCenter
 
     var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button {
+                openWindow(id: "main")
+            } label: {
+                Label("New Window", systemImage: "macwindow.badge.plus")
+            }
+            .keyboardShortcut("n", modifiers: [.command])
+
+            Divider()
+
+            Button {
+                layoutFileCommand?.openProject()
+            } label: {
+                Label("Open Project…", systemImage: "folder")
+            }
+            .keyboardShortcut("o", modifiers: [.command])
+            .disabled(layoutFileCommand == nil)
+
+            Button {
+                layoutFileCommand?.saveProject()
+            } label: {
+                Label("Save Project…", systemImage: "tray.and.arrow.down")
+            }
+            .keyboardShortcut("s", modifiers: [.command])
+            .disabled(layoutFileCommand == nil)
+
+            Button {
+                layoutFileCommand?.importImages()
+            } label: {
+                Label("Import Images…", systemImage: "photo.badge.plus")
+            }
+            .keyboardShortcut("i", modifiers: [.command])
+            .disabled(layoutFileCommand == nil)
+
+            Button(role: .destructive) {
+                layoutFileCommand?.clearImages()
+            } label: {
+                Label("Clear Images", systemImage: "trash")
+            }
+            .disabled(!(layoutFileCommand?.canClearImages ?? false))
+
+            Divider()
+
+            Button {
+                layoutFileCommand?.previewPDF()
+            } label: {
+                Label("Preview PDF", systemImage: "eye")
+            }
+            .keyboardShortcut("y", modifiers: [.command])
+            .disabled(!(layoutFileCommand?.canPreviewPDF ?? false))
+
+            Button {
+                layoutFileCommand?.exportPDF()
+            } label: {
+                Label("Export PDF…", systemImage: "square.and.arrow.down")
+            }
+            .keyboardShortcut("e", modifiers: [.command, .shift])
+            .disabled(!(layoutFileCommand?.canExportPDF ?? false))
+        }
+
+        CommandMenu("Pages") {
+            Button {
+                layoutPageCommand?.addBlankPage()
+            } label: {
+                Label("Add Blank Page", systemImage: "plus.square")
+            }
+            .disabled(!(layoutPageCommand?.canAddBlankPage ?? false))
+
+            Divider()
+
+            Button {
+                layoutPageCommand?.movePageEarlier()
+            } label: {
+                Label("Move Page Earlier", systemImage: "arrow.left")
+            }
+            .disabled(!(layoutPageCommand?.canMovePageEarlier ?? false))
+
+            Button {
+                layoutPageCommand?.movePageLater()
+            } label: {
+                Label("Move Page Later", systemImage: "arrow.right")
+            }
+            .disabled(!(layoutPageCommand?.canMovePageLater ?? false))
+
+            Divider()
+
+            Button(role: .destructive) {
+                layoutPageCommand?.deletePage()
+            } label: {
+                Label("Delete Page", systemImage: "trash")
+            }
+            .disabled(!(layoutPageCommand?.canDeletePage ?? false))
+        }
+
         CommandGroup(replacing: .printItem) {
-            Button("Print…") {
+            Button {
                 layoutPrintCommand?.print()
+            } label: {
+                Label("Print…", systemImage: "printer")
             }
             .keyboardShortcut("p", modifiers: [.command])
             .disabled(!(layoutPrintCommand?.canPrint ?? false))
         }
 
         CommandGroup(replacing: .undoRedo) {
-            Button(undoManager?.undoMenuItemTitle ?? "Undo") {
+            Button {
                 undoManager?.undo()
+            } label: {
+                Label(undoManager?.undoMenuItemTitle ?? "Undo", systemImage: "arrow.uturn.backward")
             }
             .keyboardShortcut("z", modifiers: [.command])
             .disabled(!(undoManager?.canUndo ?? false))
 
-            Button(undoManager?.redoMenuItemTitle ?? "Redo") {
+            Button {
                 undoManager?.redo()
+            } label: {
+                Label(undoManager?.redoMenuItemTitle ?? "Redo", systemImage: "arrow.uturn.forward")
             }
             .keyboardShortcut("z", modifiers: [.command, .shift])
             .disabled(!(undoManager?.canRedo ?? false))

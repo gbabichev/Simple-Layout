@@ -244,6 +244,30 @@ struct ContentView: View {
         placedImageCount > 0 && !isExporting && !isGeneratingPreview && !isPrinting
     }
 
+    private var canClearImages: Bool {
+        placedImageCount > 0
+    }
+
+    private var canExportPDF: Bool {
+        placedImageCount > 0 && !isExporting
+    }
+
+    private var canAddBlankPage: Bool {
+        gridDimensions.capacity > 0 && placedImageCount > 0
+    }
+
+    private var canMovePageEarlier: Bool {
+        activePreviewPageIndex > 0
+    }
+
+    private var canMovePageLater: Bool {
+        activePreviewPageIndex < pageCount - 1
+    }
+
+    private var canDeletePage: Bool {
+        pageCount > 0
+    }
+
     var body: some View {
         NavigationSplitView {
             ImageSidebarView(
@@ -263,7 +287,7 @@ struct ContentView: View {
         }
         .frame(minWidth: 1180, minHeight: 640)
         .toolbar {
-            ToolbarItemGroup {
+            ToolbarItemGroup(placement: .navigation) {
                 Button {
                     openProject()
                 } label: {
@@ -279,7 +303,9 @@ struct ContentView: View {
                 }
                 .keyboardShortcut("s", modifiers: [.command])
                 .help("Save this layout as a project")
+            }
 
+            ToolbarItemGroup {
                 Button {
                     addImages()
                 } label: {
@@ -293,7 +319,7 @@ struct ContentView: View {
                 } label: {
                     Label("Clear", systemImage: "trash")
                 }
-                .disabled(placedImageCount == 0)
+                .disabled(!canClearImages)
                 .help("Clear selected images")
 
                 Button {
@@ -311,7 +337,7 @@ struct ContentView: View {
                     Label(isExporting ? "Exporting" : "Export", systemImage: "square.and.arrow.down")
                 }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
-                .disabled(placedImageCount == 0 || isExporting)
+                .disabled(!canExportPDF)
                 .help("Export PDF (Shift-Command-E)")
             }
         }
@@ -421,6 +447,33 @@ struct ContentView: View {
             LayoutPrintCommand(
                 canPrint: canGeneratePDF,
                 print: printPDF
+            )
+        )
+        .focusedSceneValue(
+            \.layoutFileCommand,
+            LayoutFileCommand(
+                canClearImages: canClearImages,
+                canPreviewPDF: canGeneratePDF,
+                canExportPDF: canExportPDF,
+                openProject: openProject,
+                saveProject: saveProject,
+                importImages: addImages,
+                clearImages: clearImages,
+                previewPDF: previewPDF,
+                exportPDF: exportPDF
+            )
+        )
+        .focusedSceneValue(
+            \.layoutPageCommand,
+            LayoutPageCommand(
+                canAddBlankPage: canAddBlankPage,
+                canMovePageEarlier: canMovePageEarlier,
+                canMovePageLater: canMovePageLater,
+                canDeletePage: canDeletePage,
+                addBlankPage: addBlankPageAfterCurrentPage,
+                movePageEarlier: moveCurrentPageEarlier,
+                movePageLater: moveCurrentPageLater,
+                deletePage: removeCurrentPage
             )
         )
     }
