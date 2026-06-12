@@ -239,20 +239,17 @@ nonisolated struct LayoutProject: Codable {
 
 nonisolated struct LayoutProjectImageSlot: Codable {
     let url: URL
-    let bookmarkData: Data?
     let note: String
     let rotationDegrees: Int
 
     private enum CodingKeys: String, CodingKey {
         case url
-        case bookmarkData
         case note
         case rotationDegrees
     }
 
     init(image: ImageFile) {
         url = image.url
-        bookmarkData = image.bookmarkData ?? Self.securityScopedBookmarkData(for: image.url)
         note = image.note
         rotationDegrees = image.rotationDegrees
     }
@@ -261,57 +258,15 @@ nonisolated struct LayoutProjectImageSlot: Codable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
 
         url = try container.decode(URL.self, forKey: .url)
-        bookmarkData = try container.decodeIfPresent(Data.self, forKey: .bookmarkData)
         note = try container.decodeIfPresent(String.self, forKey: .note) ?? ""
         rotationDegrees = try container.decodeIfPresent(Int.self, forKey: .rotationDegrees) ?? 0
     }
 
     func imageFile() -> ImageFile {
-        let resolved = resolvedURLAndBookmarkData()
         return ImageFile(
-            url: resolved.url,
+            url: url,
             note: note,
-            bookmarkData: resolved.bookmarkData,
             rotationDegrees: rotationDegrees
-        )
-    }
-
-    private func resolvedURLAndBookmarkData() -> (url: URL, bookmarkData: Data?) {
-        guard let bookmarkData else {
-            return (url, Self.securityScopedBookmarkData(for: url))
-        }
-
-        var isStale = false
-        do {
-            let resolvedURL = try URL(
-                resolvingBookmarkData: bookmarkData,
-                options: [.withSecurityScope],
-                relativeTo: nil,
-                bookmarkDataIsStale: &isStale
-            )
-
-            if isStale, let refreshedBookmarkData = Self.securityScopedBookmarkData(for: resolvedURL) {
-                return (resolvedURL, refreshedBookmarkData)
-            }
-
-            return (resolvedURL, bookmarkData)
-        } catch {
-            return (url, Self.securityScopedBookmarkData(for: url))
-        }
-    }
-
-    private static func securityScopedBookmarkData(for url: URL) -> Data? {
-        let accessed = url.startAccessingSecurityScopedResource()
-        defer {
-            if accessed {
-                url.stopAccessingSecurityScopedResource()
-            }
-        }
-
-        return try? url.bookmarkData(
-            options: [.withSecurityScope],
-            includingResourceValuesForKeys: nil,
-            relativeTo: nil
         )
     }
 }

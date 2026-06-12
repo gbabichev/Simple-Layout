@@ -391,13 +391,6 @@ private struct PreviewImageCell: View {
     }
 
     private func loadImage() -> NSImage? {
-        let accessed = image.url.startAccessingSecurityScopedResource()
-        defer {
-            if accessed {
-                image.url.stopAccessingSecurityScopedResource()
-            }
-        }
-
         return NSImage(contentsOf: image.url)
     }
 

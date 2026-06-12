@@ -92,19 +92,12 @@ nonisolated enum PDFLayoutGenerator {
         }
         reportProgress(completedPages: 0, force: true)
 
-        let outputAccess = outputURL.startAccessingSecurityScopedResource()
         var mediaBox = CGRect(origin: .zero, size: settings.pageSize)
         guard let context = unsafe CGContext(outputURL as CFURL, mediaBox: &mediaBox, nil) else {
-            if outputAccess {
-                outputURL.stopAccessingSecurityScopedResource()
-            }
             throw PDFLayoutError.couldNotCreatePDF
         }
 
         defer {
-            if outputAccess {
-                outputURL.stopAccessingSecurityScopedResource()
-            }
             context.closePDF()
         }
 
@@ -381,12 +374,6 @@ nonisolated enum PDFLayoutGenerator {
         settings: PDFExportSettings
     ) throws {
         let imageURL = imageSlot.url
-        let accessed = imageURL.startAccessingSecurityScopedResource()
-        defer {
-            if accessed {
-                imageURL.stopAccessingSecurityScopedResource()
-            }
-        }
 
         guard let image = NSImage(contentsOf: imageURL), image.size.width > 0, image.size.height > 0 else {
             throw PDFLayoutError.couldNotLoadImage(imageURL.lastPathComponent)

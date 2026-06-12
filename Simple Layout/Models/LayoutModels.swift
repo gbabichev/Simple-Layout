@@ -25,13 +25,11 @@ nonisolated struct ImageFile: Identifiable, Hashable {
     let id = UUID()
     let url: URL
     var note = ""
-    var bookmarkData: Data?
     var rotationDegrees = 0
 
-    init(url: URL, note: String = "", bookmarkData: Data? = nil, rotationDegrees: Int = 0) {
+    init(url: URL, note: String = "", rotationDegrees: Int = 0) {
         self.url = url
         self.note = note
-        self.bookmarkData = bookmarkData
         self.rotationDegrees = rotationDegrees
     }
 
@@ -61,6 +59,31 @@ struct ImagePlacement: Identifiable {
 struct ImageNoteEditorState: Identifiable {
     let slotIndex: Int
     let initialNote: String
+
+    var id: Int {
+        slotIndex
+    }
+}
+
+enum ImageAccessIssueKind: Equatable {
+    case missing
+    case unreadable
+
+    var label: String {
+        switch self {
+        case .missing: "Missing"
+        case .unreadable: "Unreadable"
+        }
+    }
+}
+
+struct ImageAccessIssue: Identifiable, Equatable {
+    let slotIndex: Int
+    let fileName: String
+    let path: String
+    let pageNumber: Int
+    let slotNumber: Int
+    let kind: ImageAccessIssueKind
 
     var id: Int {
         slotIndex

@@ -22,6 +22,8 @@ struct ContentView: View {
     @State private var hostWindow: NSWindow?
     @State private var pendingProjectOpenRetryTask: Task<Void, Never>?
     @State private var projectDisplayName: String?
+    @State private var imageAccessIssues: [ImageAccessIssue] = []
+    @State private var isPresentingImageReconnectPanel = false
 
     @State private var imageSlots: [ImageFile?] = []
     @State private var minimumVisibleSlotCount = 0
@@ -428,6 +430,17 @@ struct ContentView: View {
                 )
             }
         }
+        .overlay {
+            if !imageAccessIssues.isEmpty {
+                ImageAccessRecoveryOverlay(
+                    issues: imageAccessIssues,
+                    locate: { locateImageAccess(for: $0.slotIndex) },
+                    findInFolder: { findImageAccessInFolder(for: imageAccessIssues.map(\.slotIndex)) },
+                    retry: refreshImageAccessIssues,
+                    ignore: { imageAccessIssues = [] }
+                )
+            }
+        }
         .background {
             WindowDocumentStateView(
                 isDocumentEdited: isDocumentDirty,
@@ -584,9 +597,7 @@ struct ContentView: View {
 
         guard panel.runModal() == .OK else { return }
 
-        let newImages = panel.urls.map { url in
-            ImageFile(url: url, bookmarkData: securityScopedBookmarkData(for: url))
-        }
+        let newImages = panel.urls.map { ImageFile(url: $0) }
         guard !newImages.isEmpty else { return }
 
         performUndoableLayoutChange(newImages.count == 1 ? "Add Image" : "Add Images") {
@@ -807,7 +818,6 @@ struct ContentView: View {
             ImageFile(
                 url: image.url,
                 note: image.note,
-                bookmarkData: image.bookmarkData,
                 rotationDegrees: image.rotationDegrees
             ),
             at: safeDestination
@@ -824,7 +834,6 @@ struct ContentView: View {
         let copiedImage = ImageFile(
             url: image.url,
             note: image.note,
-            bookmarkData: image.bookmarkData,
             rotationDegrees: image.rotationDegrees
         )
         if imageSlots[destination] == nil {
@@ -1001,13 +1010,6 @@ struct ContentView: View {
     }
 
     private func openProject(at url: URL) {
-        let accessed = url.startAccessingSecurityScopedResource()
-        defer {
-            if accessed {
-                url.stopAccessingSecurityScopedResource()
-            }
-        }
-
         do {
             let data = try Data(contentsOf: url)
             let project = try LayoutProjectDocument.project(from: data)
@@ -1016,6 +1018,7 @@ struct ContentView: View {
             markCurrentProjectSaved()
             updateProjectDisplayName(from: url)
             exportMessage = "Opened project \(url.lastPathComponent)"
+            warnAboutInaccessibleImagesIfNeeded()
         } catch {
             alert = AppAlert(
                 title: "Open Project Failed",
@@ -1075,6 +1078,189 @@ struct ContentView: View {
         }
     }
 
+    private func warnAboutInaccessibleImagesIfNeeded() {
+        refreshImageAccessIssues()
+    }
+
+    private func refreshImageAccessIssues() {
+        imageAccessIssues = currentImageAccessIssues()
+    }
+
+    private func validateImageFilesBeforeGeneration() -> Bool {
+        refreshImageAccessIssues()
+        return imageAccessIssues.isEmpty
+    }
+
+    private func currentImageAccessIssues() -> [ImageAccessIssue] {
+        let capacity = max(gridDimensions.capacity, 1)
+
+        return imageSlots.enumerated().compactMap { (index: Int, image: ImageFile?) -> ImageAccessIssue? in
+            guard let image, let kind = imageAccessIssueKind(for: image.url) else { return nil }
+
+            return ImageAccessIssue(
+                slotIndex: index,
+                fileName: image.url.lastPathComponent,
+                path: image.url.path,
+                pageNumber: (index / capacity) + 1,
+                slotNumber: (index % capacity) + 1,
+                kind: kind
+            )
+        }
+    }
+
+    private func imageAccessIssueKind(for url: URL) -> ImageAccessIssueKind? {
+        var isDirectory: ObjCBool = false
+        guard unsafe FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), !isDirectory.boolValue else {
+            return .missing
+        }
+
+        guard FileManager.default.isReadableFile(atPath: url.path) else {
+            return .unreadable
+        }
+
+        guard let image = NSImage(contentsOf: url), image.size.width > 0, image.size.height > 0 else {
+            return .unreadable
+        }
+
+        return nil
+    }
+
+    private func locateImageAccess(for slotIndex: Int) {
+        guard !isPresentingImageReconnectPanel else { return }
+        guard imageSlots.indices.contains(slotIndex), let image = imageSlots[slotIndex] else { return }
+
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.prompt = "Locate"
+        panel.message = "Choose the exact image for \(image.url.lastPathComponent)."
+
+        isPresentingImageReconnectPanel = true
+
+        let handleResponse: (NSApplication.ModalResponse) -> Void = { response in
+            isPresentingImageReconnectPanel = false
+            guard response == .OK, let selectedURL = panel.url else { return }
+
+            if refreshImageAccess(at: slotIndex, using: selectedURL) {
+                exportMessage = "Reconnected \(selectedURL.lastPathComponent)"
+            }
+
+            warnAboutInaccessibleImagesIfNeeded()
+        }
+
+        if let window = hostWindow ?? NSApp.keyWindow ?? NSApp.mainWindow {
+            panel.beginSheetModal(for: window, completionHandler: handleResponse)
+        } else {
+            let response = panel.runModal()
+            handleResponse(response)
+        }
+    }
+
+    private func findImageAccessInFolder(for slotIndices: [Int]) {
+        guard !isPresentingImageReconnectPanel else { return }
+
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.folder]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.prompt = "Find"
+        panel.message = "Choose a folder that contains the affected images. Simple Layout will reconnect matching filenames."
+
+        isPresentingImageReconnectPanel = true
+
+        let handleResponse: (NSApplication.ModalResponse) -> Void = { response in
+            isPresentingImageReconnectPanel = false
+            guard response == .OK, let folderURL = panel.url else { return }
+
+            let refreshedCount = refreshImageAccess(for: slotIndices, in: folderURL)
+            if refreshedCount > 0 {
+                let imageLabel = refreshedCount == 1 ? "image" : "images"
+                exportMessage = "Reconnected \(refreshedCount) \(imageLabel)"
+            }
+
+            warnAboutInaccessibleImagesIfNeeded()
+        }
+
+        if let window = hostWindow ?? NSApp.keyWindow ?? NSApp.mainWindow {
+            panel.beginSheetModal(for: window, completionHandler: handleResponse)
+        } else {
+            let response = panel.runModal()
+            handleResponse(response)
+        }
+    }
+
+    private func refreshImageAccess(at slotIndex: Int, using selectedURL: URL) -> Bool {
+        guard imageSlots.indices.contains(slotIndex), let image = imageSlots[slotIndex] else { return false }
+        guard imageAccessIssueKind(for: selectedURL) == nil else { return false }
+
+        imageSlots[slotIndex] = ImageFile(
+            url: selectedURL,
+            note: image.note,
+            rotationDegrees: image.rotationDegrees
+        )
+        return true
+    }
+
+    private func refreshImageAccess(for slotIndices: [Int], in folderURL: URL) -> Int {
+        var refreshedCount = 0
+        for slotIndex in slotIndices {
+            guard imageSlots.indices.contains(slotIndex), let image = imageSlots[slotIndex] else { continue }
+            guard let refreshedImage = refreshedImageAccess(for: image, in: folderURL) else { continue }
+
+            imageSlots[slotIndex] = refreshedImage
+            refreshedCount += 1
+        }
+
+        return refreshedCount
+    }
+
+    private func refreshedImageAccess(for image: ImageFile, in folderURL: URL) -> ImageFile? {
+        for candidateURL in reconnectCandidateURLs(for: image.url, in: folderURL) {
+            guard imageAccessIssueKind(for: candidateURL) == nil else { continue }
+
+            return ImageFile(
+                url: candidateURL,
+                note: image.note,
+                rotationDegrees: image.rotationDegrees
+            )
+        }
+
+        return nil
+    }
+
+    private func reconnectCandidateURLs(for originalURL: URL, in folderURL: URL) -> [URL] {
+        var candidates: [URL] = [originalURL]
+        let originalFilename = originalURL.lastPathComponent
+
+        if originalURL.standardizedFileURL.path.hasPrefix(folderURL.standardizedFileURL.path) {
+            candidates.append(originalURL)
+        }
+        candidates.append(folderURL.appendingPathComponent(originalFilename))
+        candidates.append(contentsOf: imageURLs(named: originalFilename, in: folderURL))
+
+        var seenPaths = Set<String>()
+        return candidates.filter { url in
+            seenPaths.insert(url.standardizedFileURL.path).inserted
+        }
+    }
+
+    private func imageURLs(named filename: String, in folderURL: URL) -> [URL] {
+        guard let enumerator = FileManager.default.enumerator(
+            at: folderURL,
+            includingPropertiesForKeys: [.isRegularFileKey],
+            options: [.skipsHiddenFiles, .skipsPackageDescendants]
+        ) else { return [] }
+
+        var matches: [URL] = []
+        for case let fileURL as URL in enumerator where fileURL.lastPathComponent == filename {
+            matches.append(fileURL)
+        }
+
+        return matches
+    }
     private func requestWindowClose(window: NSWindow, performClose: @escaping @MainActor () -> Void) {
         guard isDocumentDirty else {
             performClose()
@@ -1212,6 +1398,7 @@ struct ContentView: View {
 
     private func previewPDF() {
         guard canGeneratePDF else { return }
+        guard validateImageFilesBeforeGeneration() else { return }
 
         startPDFPreview(
             imageSlots: exportImageSlots,
@@ -1223,6 +1410,7 @@ struct ContentView: View {
 
     private func previewActivePagePDF() {
         guard canGeneratePDF else { return }
+        guard validateImageFilesBeforeGeneration() else { return }
 
         let pageNumber = activePreviewPageIndex + 1
         let pageImageSlots = pdfImageSlots(from: previewPageImageSlots)
@@ -1295,6 +1483,7 @@ struct ContentView: View {
 
     private func printPDF() {
         guard canGeneratePDF else { return }
+        guard validateImageFilesBeforeGeneration() else { return }
 
         isPrinting = true
 
@@ -1392,6 +1581,11 @@ struct ContentView: View {
 
         guard canExportPDF else {
             exportDebugLog("Export blocked by guard at \(elapsedMilliseconds()) ms")
+            return
+        }
+
+        guard validateImageFilesBeforeGeneration() else {
+            exportDebugLog("Export blocked by image file validation at \(elapsedMilliseconds()) ms")
             return
         }
 
@@ -1611,20 +1805,6 @@ struct ContentView: View {
         isPrinting = false
     }
 
-    private func securityScopedBookmarkData(for url: URL) -> Data? {
-        let accessed = url.startAccessingSecurityScopedResource()
-        defer {
-            if accessed {
-                url.stopAccessingSecurityScopedResource()
-            }
-        }
-
-        return try? url.bookmarkData(
-            options: [.withSecurityScope],
-            includingResourceValuesForKeys: nil,
-            relativeTo: nil
-        )
-    }
 }
 
 private enum PDFGenerationEvent: Sendable {
