@@ -45,7 +45,6 @@ struct ContentView: View {
     @AppStorage("noteAlignment") private var noteAlignment: HeaderAlignment = .center
     @State private var exportMessage: String?
     @State private var alert: AppAlert?
-    @State private var exportDocument = PDFExportDocument()
     @State private var layoutProjectDocument = LayoutProjectDocument()
     @State private var isExporting = false
     @State private var isPrinting = false
@@ -54,7 +53,7 @@ struct ContentView: View {
     @State private var pdfProgressTitle = "Exporting PDF"
     @State private var isShowingPDFProgress = false
     @State private var pdfProgressDelayTask: Task<Void, Never>?
-    @State private var isPresentingFileExporter = false
+    @State private var isPresentingPDFSavePanel = false
     @State private var isPresentingProjectExporter = false
     @State private var isPresentingProjectImporter = false
     @State private var isGeneratingPreview = false
@@ -241,7 +240,11 @@ struct ContentView: View {
     }
 
     private var canGeneratePDF: Bool {
-        placedImageCount > 0 && !isExporting && !isGeneratingPreview && !isPrinting
+        placedImageCount > 0
+            && !isExporting
+            && !isGeneratingPreview
+            && !isPrinting
+            && !isPresentingPDFSavePanel
     }
 
     private var canClearImages: Bool {
@@ -249,7 +252,7 @@ struct ContentView: View {
     }
 
     private var canExportPDF: Bool {
-        placedImageCount > 0 && !isExporting
+        canGeneratePDF
     }
 
     private var canAddBlankPage: Bool {
@@ -347,22 +350,6 @@ struct ContentView: View {
                 message: Text(alert.message),
                 dismissButton: .default(Text("OK"))
             )
-        }
-        .fileExporter(
-            isPresented: $isPresentingFileExporter,
-            document: exportDocument,
-            contentType: .pdf,
-            defaultFilename: "Simple Layout"
-        ) { result in
-            switch result {
-            case .success(let outputURL):
-                exportMessage = "Saved \(outputURL.lastPathComponent)"
-            case .failure(let error):
-                alert = AppAlert(
-                    title: "Export Failed",
-                    message: error.localizedDescription
-                )
-            }
         }
         .fileExporter(
             isPresented: $isPresentingProjectExporter,
@@ -1208,48 +1195,175 @@ struct ContentView: View {
     }
 
     private func exportPDF() {
-        guard canGeneratePDF else { return }
+        let exportStartTime = Date.timeIntervalSinceReferenceDate
 
-        isExporting = true
+        func elapsedMilliseconds() -> String {
+            ((Date.timeIntervalSinceReferenceDate - exportStartTime) * 1000)
+                .formatted(.number.precision(.fractionLength(2)))
+        }
+
+        let spacingDescription = imageTilePadding.formatted(.number.precision(.fractionLength(2)))
+        let marginDescription = pageMargin.formatted(.number.precision(.fractionLength(2)))
+
+        exportDebugLog(
+            """
+            Export requested; canExport=\(canExportPDF); images=\(placedImageCount); pages=\(pageCount); grid=\(gridDimensions.columns)x\(gridDimensions.rows); spacing=\(spacingDescription); margin=\(marginDescription); compression=\(pdfCompression.label); fit=\(imageScaleMode.label); isExporting=\(isExporting); isPreviewing=\(isGeneratingPreview); isPrinting=\(isPrinting); savePanelPresented=\(isPresentingPDFSavePanel)
+            """
+        )
+
+        guard canExportPDF else {
+            exportDebugLog("Export blocked by guard at \(elapsedMilliseconds()) ms")
+            return
+        }
 
         let imageSlots = exportImageSlots
         let settings = pdfExportSettings
+        let filledSlots = imageSlots.reduce(0) { count, slot in slot == nil ? count : count + 1 }
+        exportDebugLog("Export snapshot ready at \(elapsedMilliseconds()) ms; slots=\(imageSlots.count); filledSlots=\(filledSlots)")
+
+        presentPDFSavePanel { destinationURL in
+            exportDebugLog("Save panel returned at \(elapsedMilliseconds()) ms; selected=\(destinationURL?.path ?? "nil")")
+
+            guard let destinationURL else {
+                return
+            }
+
+            startPDFExport(
+                to: destinationURL,
+                imageSlots: imageSlots,
+                settings: settings,
+                exportStartTime: exportStartTime
+            )
+        }
+    }
+
+    private func presentPDFSavePanel(completion: @escaping (URL?) -> Void) {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.pdf]
+        if #available(macOS 15.0, *) {
+            panel.currentContentType = .pdf
+        }
+        panel.nameFieldStringValue = "Simple Layout.pdf"
+        panel.canCreateDirectories = true
+        panel.isExtensionHidden = false
+        panel.allowsOtherFileTypes = false
+        panel.prompt = "Export"
+
+        configureModernSavePanel(panel)
+
+        isPresentingPDFSavePanel = true
+
+        let handleResponse: (NSApplication.ModalResponse) -> Void = { response in
+            isPresentingPDFSavePanel = false
+            guard response == .OK, let url = panel.url else {
+                exportDebugLog("Save panel cancelled")
+                completion(nil)
+                return
+            }
+            completion(url)
+        }
+
+        if let window = NSApp.keyWindow ?? NSApp.mainWindow {
+            panel.beginSheetModal(for: window, completionHandler: handleResponse)
+        } else {
+            let response = panel.runModal()
+            handleResponse(response)
+        }
+    }
+
+    private func configureModernSavePanel(_ panel: NSSavePanel) {
+        panel.title = ""
+        panel.message = ""
+        panel.titleVisibility = .hidden
+        panel.titlebarAppearsTransparent = true
+        panel.styleMask.insert(.fullSizeContentView)
+        panel.standardWindowButton(.closeButton)?.isHidden = true
+        panel.standardWindowButton(.miniaturizeButton)?.isHidden = true
+        panel.standardWindowButton(.zoomButton)?.isHidden = true
+    }
+
+    private func startPDFExport(
+        to destinationURL: URL,
+        imageSlots: [PDFImageSlot?],
+        settings: PDFExportSettings,
+        exportStartTime: TimeInterval
+    ) {
+        func elapsedMilliseconds() -> String {
+            ((Date.timeIntervalSinceReferenceDate - exportStartTime) * 1000)
+                .formatted(.number.precision(.fractionLength(2)))
+        }
+
+        isExporting = true
+        exportDebugLog("Export state set to active at \(elapsedMilliseconds()) ms")
 
         let task = Task { @MainActor in
-            defer { finishPDFProgress() }
+            var lastLoggedProgressPercent = -1
+            var didFinishExport = false
 
             do {
-                let outputURL = try temporaryExportURL()
                 startPDFProgressDelay(title: "Exporting PDF")
+                exportDebugLog("Progress delay scheduled at \(elapsedMilliseconds()) ms")
 
                 for try await event in pdfGenerationEvents(
                     imageSlots: imageSlots,
                     settings: settings,
-                    outputURL: outputURL,
-                    includesOutputData: true
+                    outputURL: destinationURL,
+                    includesOutputData: false
                 ) {
                     try Task.checkCancellation()
 
                     switch event {
                     case .progress(let progress):
                         pdfGenerationProgress = progress
+                        let progressPercent = Int((progress.fractionCompleted * 100).rounded())
+                        if lastLoggedProgressPercent < 0
+                            || progressPercent == 100
+                            || progressPercent - lastLoggedProgressPercent >= 25 {
+                            lastLoggedProgressPercent = progressPercent
+                            exportDebugLog(
+                                "Progress at \(elapsedMilliseconds()) ms: \(progress.completedImages)/\(progress.totalImages) images, \(progress.completedPages)/\(progress.totalPages) pages (\(progressPercent)%)"
+                            )
+                        }
                     case .finished(let data):
-                        guard let data else { continue }
-                        exportDocument = PDFExportDocument(data: data)
-                        isPresentingFileExporter = true
+                        didFinishExport = true
+                        exportDebugLog("PDF generation finished at \(elapsedMilliseconds()) ms; dataBytes=\(data?.count ?? 0)")
                     }
                 }
             } catch is CancellationError {
+                exportDebugLog("Export cancelled at \(elapsedMilliseconds()) ms")
                 exportMessage = nil
+                try? FileManager.default.removeItem(at: destinationURL)
+                finishPDFProgress()
+                return
             } catch {
+                exportDebugLog("Export failed at \(elapsedMilliseconds()) ms: \(error.localizedDescription)")
+                try? FileManager.default.removeItem(at: destinationURL)
                 alert = AppAlert(
                     title: "Export Failed",
                     message: error.localizedDescription
                 )
+                finishPDFProgress()
+                return
             }
+
+            guard didFinishExport else {
+                exportDebugLog("Export stream ended without a finished event at \(elapsedMilliseconds()) ms")
+                finishPDFProgress()
+                return
+            }
+
+            exportDebugLog("Cleaning up export progress at \(elapsedMilliseconds()) ms")
+            finishPDFProgress()
+            exportMessage = "Saved \(destinationURL.lastPathComponent)"
+            exportDebugLog("Export completed successfully at \(elapsedMilliseconds()) ms: \(destinationURL.path)")
         }
 
         pdfGenerationTask = task
+        exportDebugLog("Export task stored at \(elapsedMilliseconds()) ms")
+    }
+
+    private func exportDebugLog(_ message: String) {
+        print("[Export] \(message)")
     }
 
     private func pdfGenerationEvents(
@@ -1315,24 +1429,6 @@ struct ContentView: View {
         isExporting = false
         isGeneratingPreview = false
         isPrinting = false
-    }
-
-    private func temporaryExportURL() throws -> URL {
-        let directoryURL = FileManager.default.temporaryDirectory.appendingPathComponent(
-            "Simple Layout File Exporter",
-            isDirectory: true
-        )
-        try FileManager.default.createDirectory(
-            at: directoryURL,
-            withIntermediateDirectories: true
-        )
-
-        let outputURL = directoryURL.appendingPathComponent("Simple Layout.pdf")
-        if FileManager.default.fileExists(atPath: outputURL.path) {
-            try FileManager.default.removeItem(at: outputURL)
-        }
-
-        return outputURL
     }
 
     private func securityScopedBookmarkData(for url: URL) -> Data? {
