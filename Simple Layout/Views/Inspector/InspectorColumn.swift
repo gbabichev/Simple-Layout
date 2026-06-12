@@ -31,8 +31,13 @@ struct InspectorColumn: View {
     @Binding var noteFontWeight: HeaderFontWeight
     @Binding var noteFontSize: Double
     @Binding var noteAlignment: HeaderAlignment
+    @Binding var noteTemplatePreset: NoteTemplatePreset
+    @Binding var customNoteTemplatePattern: String
 
+    let canApplyNoteTemplate: Bool
     let pageSizeDescription: String
+    let applyNoteTemplate: () -> Void
+    let clearNotes: () -> Void
 
     var body: some View {
         ScrollView {
@@ -77,7 +82,12 @@ struct InspectorColumn: View {
                         noteFontFamily: $noteFontFamily,
                         noteFontWeight: $noteFontWeight,
                         noteFontSize: $noteFontSize,
-                        noteAlignment: $noteAlignment
+                        noteAlignment: $noteAlignment,
+                        noteTemplatePreset: $noteTemplatePreset,
+                        customNoteTemplatePattern: $customNoteTemplatePattern,
+                        canApplyTemplate: canApplyNoteTemplate,
+                        applyTemplate: applyNoteTemplate,
+                        clearNotes: clearNotes
                     )
                 }
             }

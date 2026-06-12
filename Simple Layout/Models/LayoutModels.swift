@@ -90,6 +90,48 @@ struct ImageAccessIssue: Identifiable, Equatable {
     }
 }
 
+nonisolated enum NoteTemplatePreset: String, CaseIterable, Identifiable {
+    case step
+    case number
+    case image
+    case figure
+    case photo
+    case letter
+    case pageSlot
+    case rowColumn
+    case custom
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .step: "Step"
+        case .number: "Number"
+        case .image: "Image"
+        case .figure: "Figure"
+        case .photo: "Photo"
+        case .letter: "Letter"
+        case .pageSlot: "Page Slot"
+        case .rowColumn: "Row / Column"
+        case .custom: "Custom"
+        }
+    }
+
+    var pattern: String {
+        switch self {
+        case .step: "Step {n}"
+        case .number: "{n}"
+        case .image: "Image {n}"
+        case .figure: "Figure {n}"
+        case .photo: "Photo {n}"
+        case .letter: "{A}"
+        case .pageSlot: "Page {page} - {slot}"
+        case .rowColumn: "Row {row} Column {col}"
+        case .custom: ""
+        }
+    }
+}
+
 nonisolated struct PDFImageSlot: Sendable {
     let url: URL
     let note: String

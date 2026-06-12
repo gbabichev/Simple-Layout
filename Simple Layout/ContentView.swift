@@ -51,6 +51,8 @@ struct ContentView: View {
     @AppStorage("noteFontWeight") private var noteFontWeight: HeaderFontWeight = .semibold
     @AppStorage("noteFontSize") private var noteFontSize = LayoutDefaults.noteFontSize
     @AppStorage("noteAlignment") private var noteAlignment: HeaderAlignment = .center
+    @AppStorage("noteTemplatePreset") private var noteTemplatePreset: NoteTemplatePreset = .step
+    @AppStorage("customNoteTemplatePattern") private var customNoteTemplatePattern = "Step {n}"
     @State private var exportMessage: String?
     @State private var alert: AppAlert?
     @State private var isExporting = false
@@ -565,7 +567,12 @@ struct ContentView: View {
                 noteFontWeight: $noteFontWeight,
                 noteFontSize: $noteFontSize,
                 noteAlignment: $noteAlignment,
-                pageSizeDescription: pageSizeDescription
+                noteTemplatePreset: $noteTemplatePreset,
+                customNoteTemplatePattern: $customNoteTemplatePattern,
+                canApplyNoteTemplate: placedImageCount > 0,
+                pageSizeDescription: pageSizeDescription,
+                applyNoteTemplate: applyNoteTemplate,
+                clearNotes: clearImageNotes
             )
         }
         .background(Color(nsColor: .windowBackgroundColor))
@@ -860,6 +867,91 @@ struct ContentView: View {
             imageSlots[index] = image
             exportMessage = nil
         }
+    }
+
+    private func applyNoteTemplate() {
+        let pattern = activeNoteTemplatePattern
+        guard !pattern.isEmpty else { return }
+
+        performUndoableLayoutChange("Apply Note Template") {
+            var imageNumber = 1
+
+            for slotIndex in imageSlots.indices {
+                guard var image = imageSlots[slotIndex] else { continue }
+
+                image.note = noteTemplateText(
+                    pattern: pattern,
+                    imageNumber: imageNumber,
+                    slotIndex: slotIndex
+                )
+                imageSlots[slotIndex] = image
+                imageNumber += 1
+            }
+
+            exportMessage = nil
+        }
+    }
+
+    private func clearImageNotes() {
+        performUndoableLayoutChange("Clear Notes") {
+            for slotIndex in imageSlots.indices {
+                guard var image = imageSlots[slotIndex], image.hasNote else { continue }
+
+                image.note = ""
+                imageSlots[slotIndex] = image
+            }
+
+            exportMessage = nil
+        }
+    }
+
+    private var activeNoteTemplatePattern: String {
+        let pattern = noteTemplatePreset == .custom
+            ? customNoteTemplatePattern
+            : noteTemplatePreset.pattern
+
+        return pattern.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func noteTemplateText(
+        pattern: String,
+        imageNumber: Int,
+        slotIndex: Int
+    ) -> String {
+        let capacity = max(gridDimensions.capacity, 1)
+        let columns = max(gridDimensions.columns, 1)
+        let pageSlotIndex = slotIndex % capacity
+        let pageNumber = (slotIndex / capacity) + 1
+        let slotNumber = pageSlotIndex + 1
+        let rowNumber = (pageSlotIndex / columns) + 1
+        let columnNumber = (pageSlotIndex % columns) + 1
+
+        return pattern
+            .replacingOccurrences(of: "{n}", with: "\(imageNumber)")
+            .replacingOccurrences(of: "{A}", with: alphabeticLabel(for: imageNumber, uppercase: true))
+            .replacingOccurrences(of: "{a}", with: alphabeticLabel(for: imageNumber, uppercase: false))
+            .replacingOccurrences(of: "{page}", with: "\(pageNumber)")
+            .replacingOccurrences(of: "{slot}", with: "\(slotNumber)")
+            .replacingOccurrences(of: "{row}", with: "\(rowNumber)")
+            .replacingOccurrences(of: "{col}", with: "\(columnNumber)")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func alphabeticLabel(for number: Int, uppercase: Bool) -> String {
+        guard number > 0 else { return "" }
+
+        var value = number
+        var scalars: [UnicodeScalar] = []
+        let base = uppercase ? 65 : 97
+
+        while value > 0 {
+            value -= 1
+            guard let scalar = UnicodeScalar(base + (value % 26)) else { break }
+            scalars.insert(scalar, at: 0)
+            value /= 26
+        }
+
+        return String(String.UnicodeScalarView(scalars))
     }
 
     private func rotateImage(at index: Int) {
