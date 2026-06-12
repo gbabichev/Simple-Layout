@@ -21,6 +21,7 @@ struct ContentView: View {
     @State private var isPresentingUnsavedCloseAlert = false
     @State private var hostWindow: NSWindow?
     @State private var pendingProjectOpenRetryTask: Task<Void, Never>?
+    @State private var projectDisplayName: String?
 
     @State private var imageSlots: [ImageFile?] = []
     @State private var minimumVisibleSlotCount = 0
@@ -76,6 +77,14 @@ struct ContentView: View {
     private var layoutNavigationSubtitle: String {
         let imageLabel = gridDimensions.capacity == 1 ? "image" : "images"
         return "\(gridDimensions.columns)x\(gridDimensions.rows), \(gridDimensions.capacity) \(imageLabel) per page"
+    }
+
+    private var layoutNavigationTitle: String {
+        guard let projectDisplayName, !projectDisplayName.isEmpty else {
+            return "Simple Layout"
+        }
+
+        return "Simple Layout • \(projectDisplayName)"
     }
 
     private var headerSettings: HeaderSettings {
@@ -298,7 +307,7 @@ struct ContentView: View {
             .navigationSplitViewColumnWidth(min: 200, ideal: 200, max: 440)
         } detail: {
             settingsView
-                .navigationTitle("Simple Layout")
+                .navigationTitle(layoutNavigationTitle)
                 .navigationSubtitle(layoutNavigationSubtitle)
         }
         .frame(minWidth: 1320, minHeight: 640)
@@ -1005,6 +1014,7 @@ struct ContentView: View {
             applyProject(project)
             clearLayoutHistory()
             markCurrentProjectSaved()
+            updateProjectDisplayName(from: url)
             exportMessage = "Opened project \(url.lastPathComponent)"
         } catch {
             alert = AppAlert(
@@ -1044,6 +1054,7 @@ struct ContentView: View {
                 let data = try LayoutProjectDocument.data(from: project)
                 try data.write(to: url, options: .atomic)
                 markProjectSaved(data)
+                updateProjectDisplayName(from: url)
                 exportMessage = "Saved project \(url.lastPathComponent)"
                 Task { @MainActor in
                     afterSave?()
@@ -1110,6 +1121,12 @@ struct ContentView: View {
 
     private func markProjectSaved(_ fingerprint: Data) {
         savedProjectFingerprint = fingerprint
+    }
+
+    private func updateProjectDisplayName(from url: URL) {
+        let name = url.deletingPathExtension().lastPathComponent
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        projectDisplayName = name.isEmpty ? nil : name
     }
 
     private func applyProject(_ project: LayoutProject) {
