@@ -5,24 +5,44 @@
 //  Created by George Babichev on 6/6/26.
 //
 
+import AppKit
 import SwiftUI
 
 @main
 struct Simple_LayoutApp: App {
-    @StateObject private var aboutController = AboutOverlayController()
+    @Environment(\.openWindow) private var openWindow
+    @NSApplicationDelegateAdaptor(SimpleLayoutAppDelegate.self) private var appDelegate
+    @StateObject private var aboutController = AboutOverlayController.shared
     @StateObject private var updateCenter = AppUpdateCenter.shared
+    @StateObject private var projectOpenCoordinator = ProjectOpenCoordinator.shared
 
     var body: some Scene {
         WindowGroup(id: "main") {
             ContentView()
                 .environmentObject(aboutController)
                 .environmentObject(updateCenter)
+                .environmentObject(projectOpenCoordinator)
         }
+        .handlesExternalEvents(matching: ["*"])
         .commands {
             SimpleLayoutCommands(
                 aboutController: aboutController,
                 updateCenter: updateCenter
             )
+        }
+        .onChange(of: projectOpenCoordinator.pendingRequestID) { _, _ in
+            openWindowForPendingProjectIfNeeded()
+        }
+    }
+
+    private func openWindowForPendingProjectIfNeeded() {
+        guard projectOpenCoordinator.hasPendingProjectURLs() else { return }
+
+        if SimpleLayoutWindowRouter.hasReusableMainWindow {
+            SimpleLayoutWindowRouter.bringReusableMainWindowToFront()
+        } else {
+            NSApp.activate(ignoringOtherApps: true)
+            openWindow(id: "main")
         }
     }
 }

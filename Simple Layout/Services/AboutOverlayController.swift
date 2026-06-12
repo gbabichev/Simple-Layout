@@ -8,6 +8,8 @@ import Foundation
 
 @MainActor
 final class AboutOverlayController: ObservableObject {
+    static let shared = AboutOverlayController()
+
     @Published var isPresented = false
 
     func present() {

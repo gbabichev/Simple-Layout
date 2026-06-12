@@ -13,11 +13,14 @@ struct ContentView: View {
     @Environment(\.undoManager) private var undoManager
     @EnvironmentObject private var aboutController: AboutOverlayController
     @EnvironmentObject private var updateCenter: AppUpdateCenter
+    @EnvironmentObject private var projectOpenCoordinator: ProjectOpenCoordinator
     @StateObject private var quickLookPreviewer = QuickLookPreviewer()
     @StateObject private var pdfPrintController = PDFPrintController()
     @State private var historyTarget = LayoutHistoryTarget()
     @State private var savedProjectFingerprint: Data?
     @State private var isPresentingUnsavedCloseAlert = false
+    @State private var hostWindow: NSWindow?
+    @State private var pendingProjectOpenRetryTask: Task<Void, Never>?
 
     @State private var imageSlots: [ImageFile?] = []
     @State private var minimumVisibleSlotCount = 0
@@ -422,13 +425,23 @@ struct ContentView: View {
                 requestClose: requestWindowClose
             )
         }
+        .background {
+            WindowHostReader(window: $hostWindow)
+        }
+        .onChange(of: hostWindow?.isVisible ?? false) { _, _ in
+            openPendingProjectURLIfNeeded()
+        }
         .onAppear {
             configureUndoManager()
             UserDefaults.standard.removeObject(forKey: "headerText")
             markCurrentProjectSavedIfNeeded()
+            openPendingProjectURLIfNeeded()
         }
         .onOpenURL { url in
-            openProject(at: url)
+            projectOpenCoordinator.queueProjectURLs([url])
+        }
+        .onReceive(projectOpenCoordinator.$pendingRequestID) { _ in
+            openPendingProjectURLIfNeeded()
         }
         .focusedSceneValue(
             \.layoutPrintCommand,
@@ -922,6 +935,60 @@ struct ContentView: View {
 
     private func openProject() {
         isPresentingProjectImporter = true
+    }
+
+    private func openPendingProjectURLIfNeeded() {
+        guard canConsumePendingProjectURL else {
+            schedulePendingProjectOpenRetryIfNeeded()
+            return
+        }
+
+        guard let projectURL = projectOpenCoordinator.consumeNextProjectURL() else { return }
+        pendingProjectOpenRetryTask?.cancel()
+        pendingProjectOpenRetryTask = nil
+        openProject(at: projectURL)
+    }
+
+    private var canConsumePendingProjectURL: Bool {
+        guard let hostWindow else { return false }
+
+        return hostWindow.canBecomeMain
+            && !hostWindow.isSheet
+            && !(hostWindow is NSPanel)
+            && (hostWindow.isVisible || hostWindow.isMiniaturized)
+    }
+
+    private func schedulePendingProjectOpenRetryIfNeeded() {
+        guard projectOpenCoordinator.hasPendingProjectURLs() else { return }
+        guard pendingProjectOpenRetryTask == nil else { return }
+
+        pendingProjectOpenRetryTask = Task { @MainActor in
+            defer {
+                pendingProjectOpenRetryTask = nil
+            }
+
+            let delays: [Duration] = [
+                .milliseconds(50),
+                .milliseconds(150),
+                .milliseconds(300),
+                .milliseconds(600)
+            ]
+
+            for delay in delays {
+                do {
+                    try await Task.sleep(for: delay)
+                } catch {
+                    return
+                }
+
+                guard !Task.isCancelled else { return }
+                openPendingProjectURLIfNeeded()
+
+                if !projectOpenCoordinator.hasPendingProjectURLs() {
+                    return
+                }
+            }
+        }
     }
 
     private func openProject(at url: URL) {
