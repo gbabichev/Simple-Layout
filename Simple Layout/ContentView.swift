@@ -16,6 +16,8 @@ struct ContentView: View {
     @StateObject private var quickLookPreviewer = QuickLookPreviewer()
     @StateObject private var pdfPrintController = PDFPrintController()
     @State private var historyTarget = LayoutHistoryTarget()
+    @State private var savedProjectFingerprint: Data?
+    @State private var isPresentingUnsavedCloseAlert = false
 
     @State private var imageSlots: [ImageFile?] = []
     @State private var minimumVisibleSlotCount = 0
@@ -229,6 +231,15 @@ struct ContentView: View {
         )
     }
 
+    private var currentProjectFingerprint: Data? {
+        try? LayoutProjectDocument.data(from: currentLayoutProject)
+    }
+
+    private var isDocumentDirty: Bool {
+        guard let savedProjectFingerprint, let currentProjectFingerprint else { return false }
+        return savedProjectFingerprint != currentProjectFingerprint
+    }
+
     private var currentHistorySnapshot: LayoutHistorySnapshot {
         LayoutHistorySnapshot(
             imageSlots: imageSlots,
@@ -405,9 +416,16 @@ struct ContentView: View {
                 )
             }
         }
+        .background {
+            WindowDocumentStateView(
+                isDocumentEdited: isDocumentDirty,
+                requestClose: requestWindowClose
+            )
+        }
         .onAppear {
             configureUndoManager()
             UserDefaults.standard.removeObject(forKey: "headerText")
+            markCurrentProjectSavedIfNeeded()
         }
         .onOpenURL { url in
             openProject(at: url)
@@ -919,6 +937,7 @@ struct ContentView: View {
             let project = try LayoutProjectDocument.project(from: data)
             applyProject(project)
             clearLayoutHistory()
+            markCurrentProjectSaved()
             exportMessage = "Opened project \(url.lastPathComponent)"
         } catch {
             alert = AppAlert(
@@ -929,6 +948,10 @@ struct ContentView: View {
     }
 
     private func saveProject() {
+        saveProject(afterSave: nil)
+    }
+
+    private func saveProject(afterSave: (@MainActor () -> Void)?) {
         let project = currentLayoutProject
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.simpleLayoutProject]
@@ -953,7 +976,11 @@ struct ContentView: View {
             do {
                 let data = try LayoutProjectDocument.data(from: project)
                 try data.write(to: url, options: .atomic)
+                markProjectSaved(data)
                 exportMessage = "Saved project \(url.lastPathComponent)"
+                Task { @MainActor in
+                    afterSave?()
+                }
             } catch {
                 alert = AppAlert(
                     title: "Save Project Failed",
@@ -968,6 +995,54 @@ struct ContentView: View {
             let response = panel.runModal()
             handleResponse(response)
         }
+    }
+
+    private func requestWindowClose(window: NSWindow, performClose: @escaping @MainActor () -> Void) {
+        guard isDocumentDirty else {
+            performClose()
+            return
+        }
+
+        guard !isPresentingUnsavedCloseAlert else { return }
+        isPresentingUnsavedCloseAlert = true
+
+        let alert = NSAlert()
+        alert.messageText = "Save Changes Before Closing?"
+        alert.informativeText = "This layout has unsaved changes. Save the project before closing?"
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Discard")
+        alert.addButton(withTitle: "Cancel")
+        if alert.buttons.indices.contains(1) {
+            alert.buttons[1].hasDestructiveAction = true
+        }
+
+        alert.beginSheetModal(for: window) { response in
+            isPresentingUnsavedCloseAlert = false
+
+            switch response {
+            case .alertFirstButtonReturn:
+                saveProject(afterSave: performClose)
+            case .alertSecondButtonReturn:
+                performClose()
+            default:
+                break
+            }
+        }
+    }
+
+    private func markCurrentProjectSavedIfNeeded() {
+        guard savedProjectFingerprint == nil else { return }
+        markCurrentProjectSaved()
+    }
+
+    private func markCurrentProjectSaved() {
+        guard let currentProjectFingerprint else { return }
+        markProjectSaved(currentProjectFingerprint)
+    }
+
+    private func markProjectSaved(_ fingerprint: Data) {
+        savedProjectFingerprint = fingerprint
     }
 
     private func applyProject(_ project: LayoutProject) {
