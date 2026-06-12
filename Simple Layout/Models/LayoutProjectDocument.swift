@@ -27,10 +27,6 @@ nonisolated struct LayoutProjectDocument: FileDocument {
 
     var project: LayoutProject
 
-    init(project: LayoutProject = .empty) {
-        self.project = project
-    }
-
     init(configuration: ReadConfiguration) throws {
         guard let data = configuration.file.regularFileContents else {
             throw LayoutProjectError.invalidProjectFile
@@ -92,6 +88,35 @@ nonisolated struct LayoutProject: Codable {
     var noteFontSize: Double
     var noteAlignment: HeaderAlignment
     var imageSlots: [LayoutProjectImageSlot?]
+
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion
+        case arrangementMode
+        case selectedGrid
+        case customColumns
+        case customRows
+        case imageTilePadding
+        case pageMargin
+        case imageScaleMode
+        case selectedPageSize
+        case orientation
+        case customPageWidth
+        case customPageHeight
+        case showsPageNumbers
+        case pageNumberPlacement
+        case pdfCompression
+        case headerText
+        case headerFontFamily
+        case headerFontWeight
+        case headerFontSize
+        case headerAlignment
+        case showsHeaderRule
+        case noteFontFamily
+        case noteFontWeight
+        case noteFontSize
+        case noteAlignment
+        case imageSlots
+    }
 
     init(
         schemaVersion: Int,
@@ -180,35 +205,35 @@ nonisolated struct LayoutProject: Codable {
         imageSlots = try container.decodeIfPresent([LayoutProjectImageSlot?].self, forKey: .imageSlots) ?? []
     }
 
-    static var empty: LayoutProject {
-        LayoutProject(
-            schemaVersion: currentSchemaVersion,
-            arrangementMode: .auto,
-            selectedGrid: .twoByThree,
-            customColumns: 2,
-            customRows: 2,
-            imageTilePadding: LayoutDefaults.imageTilePadding,
-            pageMargin: LayoutDefaults.pageMargin,
-            imageScaleMode: .fit,
-            selectedPageSize: .letter,
-            orientation: .portrait,
-            customPageWidth: 8.5,
-            customPageHeight: 11,
-            showsPageNumbers: false,
-            pageNumberPlacement: .bottomTrailing,
-            pdfCompression: .balanced,
-            headerText: "",
-            headerFontFamily: .system,
-            headerFontWeight: .semibold,
-            headerFontSize: LayoutDefaults.headerFontSize,
-            headerAlignment: .center,
-            showsHeaderRule: true,
-            noteFontFamily: .system,
-            noteFontWeight: .semibold,
-            noteFontSize: LayoutDefaults.noteFontSize,
-            noteAlignment: .center,
-            imageSlots: []
-        )
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+
+        try container.encode(schemaVersion, forKey: .schemaVersion)
+        try container.encode(arrangementMode, forKey: .arrangementMode)
+        try container.encode(selectedGrid, forKey: .selectedGrid)
+        try container.encode(customColumns, forKey: .customColumns)
+        try container.encode(customRows, forKey: .customRows)
+        try container.encode(imageTilePadding, forKey: .imageTilePadding)
+        try container.encode(pageMargin, forKey: .pageMargin)
+        try container.encode(imageScaleMode, forKey: .imageScaleMode)
+        try container.encode(selectedPageSize, forKey: .selectedPageSize)
+        try container.encode(orientation, forKey: .orientation)
+        try container.encode(customPageWidth, forKey: .customPageWidth)
+        try container.encode(customPageHeight, forKey: .customPageHeight)
+        try container.encode(showsPageNumbers, forKey: .showsPageNumbers)
+        try container.encode(pageNumberPlacement, forKey: .pageNumberPlacement)
+        try container.encode(pdfCompression, forKey: .pdfCompression)
+        try container.encode(headerText, forKey: .headerText)
+        try container.encode(headerFontFamily, forKey: .headerFontFamily)
+        try container.encode(headerFontWeight, forKey: .headerFontWeight)
+        try container.encode(headerFontSize, forKey: .headerFontSize)
+        try container.encode(headerAlignment, forKey: .headerAlignment)
+        try container.encode(showsHeaderRule, forKey: .showsHeaderRule)
+        try container.encode(noteFontFamily, forKey: .noteFontFamily)
+        try container.encode(noteFontWeight, forKey: .noteFontWeight)
+        try container.encode(noteFontSize, forKey: .noteFontSize)
+        try container.encode(noteAlignment, forKey: .noteAlignment)
+        try container.encode(imageSlots, forKey: .imageSlots)
     }
 }
 
@@ -217,6 +242,13 @@ nonisolated struct LayoutProjectImageSlot: Codable {
     let bookmarkData: Data?
     let note: String
     let rotationDegrees: Int
+
+    private enum CodingKeys: String, CodingKey {
+        case url
+        case bookmarkData
+        case note
+        case rotationDegrees
+    }
 
     init(image: ImageFile) {
         url = image.url

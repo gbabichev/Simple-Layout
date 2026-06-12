@@ -137,7 +137,7 @@ struct LayoutPreview: View {
         var headerRuleY: CGFloat?
 
         if header.hasText {
-            let headerHeight = estimatedHeaderHeight(width: contentWidth)
+            let headerHeight = estimatedHeaderHeight()
             headerRect = CGRect(
                 x: margin,
                 y: margin,
@@ -168,14 +168,13 @@ struct LayoutPreview: View {
             headerRect: headerRect,
             headerRuleY: headerRuleY,
             columns: columns,
-            rows: rows,
             cellWidth: cellWidth,
             cellHeight: cellHeight,
             cellSpacing: previewCellSpacing
         )
     }
 
-    private func estimatedHeaderHeight(width: CGFloat) -> CGFloat {
+    private func estimatedHeaderHeight() -> CGFloat {
         let explicitLines = header.trimmedText.components(separatedBy: .newlines).count
         let lineCount = min(max(explicitLines, 1), 4)
         let textHeight = headerPreviewFontSize * CGFloat(lineCount) * 1.25
@@ -200,7 +199,6 @@ private struct PreviewPageLayout {
     let headerRect: CGRect?
     let headerRuleY: CGFloat?
     let columns: Int
-    let rows: Int
     let cellWidth: CGFloat
     let cellHeight: CGFloat
     let cellSpacing: CGFloat

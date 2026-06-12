@@ -107,7 +107,6 @@ final class AppUpdateCenter: ObservableObject {
 }
 
 enum UpdateCheckTrigger: Sendable {
-    case automaticLaunch
     case manual
 }
 

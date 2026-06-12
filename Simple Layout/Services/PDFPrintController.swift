@@ -50,8 +50,8 @@ final class PDFPrintController: NSObject, ObservableObject {
 
     @objc private func printOperationDidRun(
         _ printOperation: NSPrintOperation,
-        success: Bool,
-        contextInfo: UnsafeMutableRawPointer?
+        success _: Bool,
+        contextInfo _: UnsafeMutableRawPointer?
     ) {
         if activePrintOperation === printOperation {
             activePrintOperation = nil
