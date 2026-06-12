@@ -29,10 +29,12 @@ struct LayoutPageCommand {
     let canMovePageEarlier: Bool
     let canMovePageLater: Bool
     let canDeletePage: Bool
+    let canDeleteAllPages: Bool
     let addBlankPage: () -> Void
     let movePageEarlier: () -> Void
     let movePageLater: () -> Void
     let deletePage: () -> Void
+    let deleteAllPages: () -> Void
 }
 
 private struct LayoutPrintCommandKey: FocusedValueKey {

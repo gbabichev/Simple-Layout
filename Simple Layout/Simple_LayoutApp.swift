@@ -150,6 +150,13 @@ private struct SimpleLayoutCommands: Commands {
                 Label("Delete Page", systemImage: "trash")
             }
             .disabled(!(layoutPageCommand?.canDeletePage ?? false))
+
+            Button(role: .destructive) {
+                layoutPageCommand?.deleteAllPages()
+            } label: {
+                Label("Delete All Pages", systemImage: "trash.slash")
+            }
+            .disabled(!(layoutPageCommand?.canDeleteAllPages ?? false))
         }
 
         CommandGroup(replacing: .printItem) {

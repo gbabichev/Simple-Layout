@@ -56,6 +56,24 @@ struct ImagePlacement: Identifiable {
     }
 }
 
+struct ImageSidebarItem: Identifiable {
+    let image: ImageFile
+    let placementSlotIndices: [Int]
+    let placementSummary: String
+
+    var id: ImageFile.ID {
+        image.id
+    }
+
+    var isPlaced: Bool {
+        !placementSlotIndices.isEmpty
+    }
+
+    var primarySlotIndex: Int? {
+        placementSlotIndices.first
+    }
+}
+
 struct ImageNoteEditorState: Identifiable {
     let slotIndex: Int
     let initialNote: String

@@ -8,8 +8,7 @@
 import SwiftUI
 
 struct ImageRow: View {
-    let image: ImageFile
-    let slotIndex: Int
+    let item: ImageSidebarItem
     let canMoveUp: Bool
     let canMoveDown: Bool
     let moveUp: () -> Void
@@ -19,17 +18,24 @@ struct ImageRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            ThumbnailView(image: image)
+            ThumbnailView(image: item.image)
                 .frame(width: 44, height: 44)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(image.url.deletingPathExtension().lastPathComponent)
+                Text(item.image.url.deletingPathExtension().lastPathComponent)
                     .lineLimit(1)
 
-                Text("Slot \(slotIndex + 1)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 5) {
+                    Image(systemName: item.isPlaced ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(item.isPlaced ? .green : .secondary.opacity(0.55))
+
+                    Text(item.placementSummary)
+                        .lineLimit(1)
+                }
+                .font(.caption)
+                .foregroundStyle(item.isPlaced ? .secondary : .tertiary)
             }
 
             Spacer()
@@ -55,14 +61,14 @@ struct ImageRow: View {
                 Button(action: remove) {
                     Image(systemName: "trash")
                 }
-                .help("Remove")
+                .help(item.isPlaced ? "Remove from page" : "Remove from sidebar")
             }
             .buttonStyle(.borderless)
         }
         .padding(.vertical, 4)
         .contentShape(Rectangle())
         .onDrag {
-            let payload = ImageDragPayload(operation: .copy, imageID: image.id)
+            let payload = ImageDragPayload(operation: .copy, imageID: item.image.id)
             return NSItemProvider(object: payload.stringValue as NSString)
         }
     }

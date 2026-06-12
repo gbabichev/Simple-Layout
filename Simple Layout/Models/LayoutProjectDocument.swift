@@ -60,7 +60,7 @@ nonisolated struct LayoutProjectDocument: FileDocument {
 }
 
 nonisolated struct LayoutProject: Codable {
-    static let currentSchemaVersion = 2
+    static let currentSchemaVersion = 3
 
     var schemaVersion: Int
     var arrangementMode: ImageArrangementMode
@@ -87,6 +87,7 @@ nonisolated struct LayoutProject: Codable {
     var noteFontWeight: HeaderFontWeight
     var noteFontSize: Double
     var noteAlignment: HeaderAlignment
+    var imageLibrary: [LayoutProjectImageSlot]
     var imageSlots: [LayoutProjectImageSlot?]
 
     private enum CodingKeys: String, CodingKey {
@@ -115,6 +116,7 @@ nonisolated struct LayoutProject: Codable {
         case noteFontWeight
         case noteFontSize
         case noteAlignment
+        case imageLibrary
         case imageSlots
     }
 
@@ -144,6 +146,7 @@ nonisolated struct LayoutProject: Codable {
         noteFontWeight: HeaderFontWeight,
         noteFontSize: Double,
         noteAlignment: HeaderAlignment,
+        imageLibrary: [LayoutProjectImageSlot],
         imageSlots: [LayoutProjectImageSlot?]
     ) {
         self.schemaVersion = schemaVersion
@@ -171,6 +174,7 @@ nonisolated struct LayoutProject: Codable {
         self.noteFontWeight = noteFontWeight
         self.noteFontSize = noteFontSize
         self.noteAlignment = noteAlignment
+        self.imageLibrary = imageLibrary
         self.imageSlots = imageSlots
     }
 
@@ -203,6 +207,8 @@ nonisolated struct LayoutProject: Codable {
         noteFontSize = try container.decodeIfPresent(Double.self, forKey: .noteFontSize) ?? LayoutDefaults.noteFontSize
         noteAlignment = try container.decodeIfPresent(HeaderAlignment.self, forKey: .noteAlignment) ?? .center
         imageSlots = try container.decodeIfPresent([LayoutProjectImageSlot?].self, forKey: .imageSlots) ?? []
+        imageLibrary = try container.decodeIfPresent([LayoutProjectImageSlot].self, forKey: .imageLibrary)
+            ?? Self.libraryImageSlots(from: imageSlots)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -233,7 +239,24 @@ nonisolated struct LayoutProject: Codable {
         try container.encode(noteFontWeight, forKey: .noteFontWeight)
         try container.encode(noteFontSize, forKey: .noteFontSize)
         try container.encode(noteAlignment, forKey: .noteAlignment)
+        try container.encode(imageLibrary, forKey: .imageLibrary)
         try container.encode(imageSlots, forKey: .imageSlots)
+    }
+
+    private static func libraryImageSlots(from imageSlots: [LayoutProjectImageSlot?]) -> [LayoutProjectImageSlot] {
+        var seenPaths = Set<String>()
+
+        return imageSlots.compactMap { slot in
+            guard let slot else { return nil }
+            let path = slot.url.standardizedFileURL.path
+            guard seenPaths.insert(path).inserted else { return nil }
+
+            return LayoutProjectImageSlot(
+                url: slot.url,
+                note: "",
+                rotationDegrees: slot.rotationDegrees
+            )
+        }
     }
 }
 
@@ -252,6 +275,12 @@ nonisolated struct LayoutProjectImageSlot: Codable {
         url = image.url
         note = image.note
         rotationDegrees = image.rotationDegrees
+    }
+
+    init(url: URL, note: String = "", rotationDegrees: Int = 0) {
+        self.url = url
+        self.note = note
+        self.rotationDegrees = rotationDegrees
     }
 
     init(from decoder: Decoder) throws {

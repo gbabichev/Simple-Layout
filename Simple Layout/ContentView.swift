@@ -26,6 +26,7 @@ struct ContentView: View {
     @State private var isPresentingImageReconnectPanel = false
 
     @State private var imageSlots: [ImageFile?] = []
+    @State private var imageLibrary: [ImageFile] = []
     @State private var minimumVisibleSlotCount = 0
     @State private var arrangementMode: ImageArrangementMode = .auto
     @AppStorage("selectedGridPreset") private var selectedGrid: GridPreset = .twoByThree
@@ -124,6 +125,26 @@ struct ContentView: View {
             guard let image else { return nil }
             return ImagePlacement(slotIndex: index, image: image)
         }
+    }
+
+    private var imageSidebarItems: [ImageSidebarItem] {
+        let slotIndicesByPath = Dictionary(grouping: imagePlacements, by: { imageLibraryKey(for: $0.image.url) })
+            .mapValues { placements in
+                placements.map(\.slotIndex).sorted()
+            }
+
+        return imageLibraryForDisplay.map { image in
+            let slotIndices = slotIndicesByPath[imageLibraryKey(for: image.url)] ?? []
+            return ImageSidebarItem(
+                image: image,
+                placementSlotIndices: slotIndices,
+                placementSummary: placementSummary(for: slotIndices)
+            )
+        }
+    }
+
+    private var imageLibraryForDisplay: [ImageFile] {
+        imageLibraryIncludingPlacedImages()
     }
 
     private var placedImageCount: Int {
@@ -241,6 +262,13 @@ struct ContentView: View {
             noteFontWeight: noteFontWeight,
             noteFontSize: noteFontSize,
             noteAlignment: noteAlignment,
+            imageLibrary: imageLibraryForDisplay.map { image in
+                LayoutProjectImageSlot(
+                    url: image.url,
+                    note: image.note,
+                    rotationDegrees: image.rotationDegrees
+                )
+            },
             imageSlots: visibleImageSlots.map { image in
                 image.map(LayoutProjectImageSlot.init)
             }
@@ -259,6 +287,7 @@ struct ContentView: View {
     private var currentHistorySnapshot: LayoutHistorySnapshot {
         LayoutHistorySnapshot(
             imageSlots: imageSlots,
+            imageLibrary: imageLibrary,
             minimumVisibleSlotCount: minimumVisibleSlotCount,
             arrangementMode: arrangementMode,
             previewPageIndex: activePreviewPageIndex
@@ -274,7 +303,7 @@ struct ContentView: View {
     }
 
     private var canClearImages: Bool {
-        placedImageCount > 0
+        placedImageCount > 0 || !imageLibrary.isEmpty
     }
 
     private var canExportPDF: Bool {
@@ -297,16 +326,22 @@ struct ContentView: View {
         pageCount > 0
     }
 
+    private var canDeleteAllPages: Bool {
+        !imageSlots.isEmpty || minimumVisibleSlotCount > 0
+    }
+
     var body: some View {
         NavigationSplitView {
             ImageSidebarView(
-                placements: imagePlacements,
+                items: imageSidebarItems,
                 canMoveUp: canMoveImageUp,
                 canMoveDown: canMoveImageDown,
                 moveUp: { moveImage(from: $0, to: $0 - 1) },
                 moveDown: { moveImage(from: $0, to: $0 + 1) },
                 rotate: rotateImage,
-                remove: removeImage
+                rotateLibraryImage: rotateLibraryImage,
+                remove: removeImage,
+                removeLibraryImage: removeLibraryImage
             )
             .navigationSplitViewColumnWidth(min: 200, ideal: 200, max: 440)
         } detail: {
@@ -495,10 +530,12 @@ struct ContentView: View {
                 canMovePageEarlier: canMovePageEarlier,
                 canMovePageLater: canMovePageLater,
                 canDeletePage: canDeletePage,
+                canDeleteAllPages: canDeleteAllPages,
                 addBlankPage: addBlankPageAfterCurrentPage,
                 movePageEarlier: moveCurrentPageEarlier,
                 movePageLater: moveCurrentPageLater,
-                deletePage: removeCurrentPage
+                deletePage: removeCurrentPage,
+                deleteAllPages: deleteAllPages
             )
         )
     }
@@ -608,18 +645,28 @@ struct ContentView: View {
         guard !newImages.isEmpty else { return }
 
         performUndoableLayoutChange(newImages.count == 1 ? "Add Image" : "Add Images") {
+            let shouldPlaceImportedImages = placedImageCount == 0 && imageLibrary.isEmpty
+            appendImagesToLibrary(newImages)
+
             if placedImageCount == 0 {
                 minimumVisibleSlotCount = 0
             }
 
-            switch arrangementMode {
-            case .auto:
-                imageSlots.append(contentsOf: newImages.map { Optional.some($0) })
-                compactImageSlots()
-            case .free:
-                newImages.forEach(placeNewImageInNextAvailableSlot)
+            if shouldPlaceImportedImages {
+                switch arrangementMode {
+                case .auto:
+                    imageSlots.append(contentsOf: newImages.map { Optional.some($0) })
+                    compactImageSlots()
+                case .free:
+                    newImages.forEach(placeNewImageInNextAvailableSlot)
+                }
+            } else {
+                let imageLabel = newImages.count == 1 ? "photo" : "photos"
+                exportMessage = "Added \(newImages.count) \(imageLabel) to the sidebar"
             }
-            exportMessage = nil
+            if shouldPlaceImportedImages {
+                exportMessage = nil
+            }
             previewPageIndex = activePreviewPageIndex
         }
     }
@@ -627,6 +674,7 @@ struct ContentView: View {
     private func clearImages() {
         performUndoableLayoutChange("Clear Images") {
             imageSlots.removeAll()
+            imageLibrary.removeAll()
             minimumVisibleSlotCount = 0
             exportMessage = nil
             previewPageIndex = 0
@@ -680,6 +728,18 @@ struct ContentView: View {
             minimumVisibleSlotCount = placedImageCount == 0 ? 0 : visibleSlotCountAfterRemoval
             exportMessage = nil
             previewPageIndex = min(removedPageIndex, max(pageCount - 1, 0))
+        }
+    }
+
+    private func deleteAllPages() {
+        guard canDeleteAllPages else { return }
+
+        performUndoableLayoutChange("Delete All Pages") {
+            imageSlots.removeAll()
+            minimumVisibleSlotCount = 0
+            exportMessage = nil
+            previewPageIndex = 0
+            noteEditor = nil
         }
     }
 
@@ -806,7 +866,7 @@ struct ContentView: View {
     }
 
     private func copyImage(id: ImageFile.ID, to destination: Int) {
-        guard let image = imageSlots.compactMap(\.self).first(where: { $0.id == id }) else { return }
+        guard let image = imageForDragPayload(id: id) else { return }
 
         performUndoableLayoutChange("Duplicate Image") {
             switch arrangementMode {
@@ -816,6 +876,11 @@ struct ContentView: View {
                 copyFreeArrangedImage(image, to: destination)
             }
         }
+    }
+
+    private func imageForDragPayload(id: ImageFile.ID) -> ImageFile? {
+        imageSlots.compactMap(\.self).first { $0.id == id }
+            ?? imageLibrary.first { $0.id == id }
     }
 
     private func copyAutoArrangedImage(_ image: ImageFile, to destination: Int) {
@@ -964,6 +1029,15 @@ struct ContentView: View {
         }
     }
 
+    private func rotateLibraryImage(id: ImageFile.ID) {
+        guard let index = imageLibrary.firstIndex(where: { $0.id == id }) else { return }
+
+        performUndoableLayoutChange("Rotate Image") {
+            imageLibrary[index].rotationDegrees = (imageLibrary[index].normalizedRotationDegrees + 90) % 360
+            exportMessage = nil
+        }
+    }
+
     private func removeImage(at index: Int) {
         guard imageSlots.indices.contains(index), imageSlots[index] != nil else { return }
 
@@ -981,6 +1055,15 @@ struct ContentView: View {
                 minimumVisibleSlotCount = 0
             }
             previewPageIndex = activePreviewPageIndex
+        }
+    }
+
+    private func removeLibraryImage(id: ImageFile.ID) {
+        guard let index = imageLibrary.firstIndex(where: { $0.id == id }) else { return }
+
+        performUndoableLayoutChange("Remove Photo") {
+            imageLibrary.remove(at: index)
+            exportMessage = nil
         }
     }
 
@@ -1005,6 +1088,61 @@ struct ContentView: View {
         } else {
             imageSlots.append(image)
         }
+    }
+
+    private func appendImagesToLibrary(_ images: [ImageFile]) {
+        var existingKeys = Set(imageLibrary.map { imageLibraryKey(for: $0.url) })
+
+        for image in images {
+            guard existingKeys.insert(imageLibraryKey(for: image.url)).inserted else { continue }
+            imageLibrary.append(
+                ImageFile(
+                    url: image.url,
+                    rotationDegrees: image.rotationDegrees
+                )
+            )
+        }
+    }
+
+    private func imageLibraryIncludingPlacedImages() -> [ImageFile] {
+        var images = imageLibrary
+        var existingKeys = Set(images.map { imageLibraryKey(for: $0.url) })
+
+        for image in placedImages {
+            guard existingKeys.insert(imageLibraryKey(for: image.url)).inserted else { continue }
+            images.append(
+                ImageFile(
+                    url: image.url,
+                    rotationDegrees: image.rotationDegrees
+                )
+            )
+        }
+
+        return images
+    }
+
+    private func syncImageLibraryWithPlacedImages() {
+        imageLibrary = imageLibraryIncludingPlacedImages()
+    }
+
+    private func imageLibraryKey(for url: URL) -> String {
+        url.standardizedFileURL.path
+    }
+
+    private func placementSummary(for slotIndices: [Int]) -> String {
+        guard let firstSlotIndex = slotIndices.first else {
+            return "Unused"
+        }
+
+        let capacity = max(gridDimensions.capacity, 1)
+        let pageNumber = (firstSlotIndex / capacity) + 1
+        let slotNumber = (firstSlotIndex % capacity) + 1
+
+        guard slotIndices.count > 1 else {
+            return "Page \(pageNumber), Slot \(slotNumber)"
+        }
+
+        return "\(slotIndices.count)x used, first on page \(pageNumber)"
     }
 
     private func prepareSlotsForPageEditing(capacity: Int) {
@@ -1293,6 +1431,7 @@ struct ContentView: View {
             note: image.note,
             rotationDegrees: image.rotationDegrees
         )
+        updateImageLibraryURL(from: image.url, to: selectedURL)
         return true
     }
 
@@ -1303,6 +1442,7 @@ struct ContentView: View {
             guard let refreshedImage = refreshedImageAccess(for: image, in: folderURL) else { continue }
 
             imageSlots[slotIndex] = refreshedImage
+            updateImageLibraryURL(from: image.url, to: refreshedImage.url)
             refreshedCount += 1
         }
 
@@ -1321,6 +1461,28 @@ struct ContentView: View {
         }
 
         return nil
+    }
+
+    private func updateImageLibraryURL(from oldURL: URL, to newURL: URL) {
+        guard imageAccessIssueKind(for: newURL) == nil else { return }
+
+        let oldKey = imageLibraryKey(for: oldURL)
+        let newKey = imageLibraryKey(for: newURL)
+        if let index = imageLibrary.firstIndex(where: { imageLibraryKey(for: $0.url) == oldKey }) {
+            if let existingIndex = imageLibrary.firstIndex(where: { imageLibraryKey(for: $0.url) == newKey }),
+               existingIndex != index {
+                imageLibrary.remove(at: index)
+                return
+            }
+
+            imageLibrary[index] = ImageFile(
+                url: newURL,
+                note: imageLibrary[index].note,
+                rotationDegrees: imageLibrary[index].rotationDegrees
+            )
+        } else {
+            appendImagesToLibrary([ImageFile(url: newURL)])
+        }
     }
 
     private func reconnectCandidateURLs(for originalURL: URL, in folderURL: URL) -> [URL] {
@@ -1432,9 +1594,13 @@ struct ContentView: View {
         noteFontWeight = project.noteFontWeight
         noteFontSize = project.noteFontSize
         noteAlignment = project.noteAlignment
+        imageLibrary = project.imageLibrary.map { slot in
+            slot.imageFile()
+        }
         imageSlots = project.imageSlots.map { slot in
             slot?.imageFile()
         }
+        syncImageLibraryWithPlacedImages()
 
         if arrangementMode == .auto {
             compactImageSlots()
@@ -1478,6 +1644,7 @@ struct ContentView: View {
     private func applyHistorySnapshot(_ snapshot: LayoutHistorySnapshot) {
         arrangementMode = snapshot.arrangementMode
         imageSlots = snapshot.imageSlots
+        imageLibrary = snapshot.imageLibrary
         minimumVisibleSlotCount = snapshot.minimumVisibleSlotCount
         previewPageIndex = min(snapshot.previewPageIndex, max(pageCount - 1, 0))
         noteEditor = nil
@@ -1975,6 +2142,7 @@ private struct LayoutHistorySnapshot: Equatable {
     static let maximumUndoSnapshots = 20
 
     let imageSlots: [ImageFile?]
+    let imageLibrary: [ImageFile]
     let minimumVisibleSlotCount: Int
     let arrangementMode: ImageArrangementMode
     let previewPageIndex: Int
