@@ -44,6 +44,10 @@ nonisolated struct LayoutProjectDocument: FileDocument {
         return FileWrapper(regularFileWithContents: data)
     }
 
+    static func data(from project: LayoutProject) throws -> Data {
+        try encoder.encode(project)
+    }
+
     static func project(from data: Data) throws -> LayoutProject {
         try decoder.decode(LayoutProject.self, from: data)
     }

@@ -45,7 +45,6 @@ struct ContentView: View {
     @AppStorage("noteAlignment") private var noteAlignment: HeaderAlignment = .center
     @State private var exportMessage: String?
     @State private var alert: AppAlert?
-    @State private var layoutProjectDocument = LayoutProjectDocument()
     @State private var isExporting = false
     @State private var isPrinting = false
     @State private var pdfGenerationTask: Task<Void, Never>?
@@ -54,7 +53,7 @@ struct ContentView: View {
     @State private var isShowingPDFProgress = false
     @State private var pdfProgressDelayTask: Task<Void, Never>?
     @State private var isPresentingPDFSavePanel = false
-    @State private var isPresentingProjectExporter = false
+    @State private var isPresentingProjectSavePanel = false
     @State private var isPresentingProjectImporter = false
     @State private var isGeneratingPreview = false
     @State private var previewPageIndex = 0
@@ -350,22 +349,6 @@ struct ContentView: View {
                 message: Text(alert.message),
                 dismissButton: .default(Text("OK"))
             )
-        }
-        .fileExporter(
-            isPresented: $isPresentingProjectExporter,
-            document: layoutProjectDocument,
-            contentType: .simpleLayoutProject,
-            defaultFilename: "Simple Layout Project.simplelayout"
-        ) { result in
-            switch result {
-            case .success(let outputURL):
-                exportMessage = "Saved project \(outputURL.lastPathComponent)"
-            case .failure(let error):
-                alert = AppAlert(
-                    title: "Save Project Failed",
-                    message: error.localizedDescription
-                )
-            }
         }
         .fileImporter(
             isPresented: $isPresentingProjectImporter,
@@ -946,8 +929,45 @@ struct ContentView: View {
     }
 
     private func saveProject() {
-        layoutProjectDocument = LayoutProjectDocument(project: currentLayoutProject)
-        isPresentingProjectExporter = true
+        let project = currentLayoutProject
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.simpleLayoutProject]
+        if #available(macOS 15.0, *) {
+            panel.currentContentType = .simpleLayoutProject
+        }
+        panel.nameFieldStringValue = "Simple Layout Project.simplelayout"
+        panel.nameFieldLabel = "Save As:"
+        panel.canCreateDirectories = true
+        panel.isExtensionHidden = false
+        panel.allowsOtherFileTypes = false
+        panel.prompt = "Save"
+
+        configureModernSavePanel(panel)
+
+        isPresentingProjectSavePanel = true
+
+        let handleResponse: (NSApplication.ModalResponse) -> Void = { response in
+            isPresentingProjectSavePanel = false
+            guard response == .OK, let url = panel.url else { return }
+
+            do {
+                let data = try LayoutProjectDocument.data(from: project)
+                try data.write(to: url, options: .atomic)
+                exportMessage = "Saved project \(url.lastPathComponent)"
+            } catch {
+                alert = AppAlert(
+                    title: "Save Project Failed",
+                    message: error.localizedDescription
+                )
+            }
+        }
+
+        if let window = NSApp.keyWindow ?? NSApp.mainWindow {
+            panel.beginSheetModal(for: window, completionHandler: handleResponse)
+        } else {
+            let response = panel.runModal()
+            handleResponse(response)
+        }
     }
 
     private func applyProject(_ project: LayoutProject) {
@@ -1244,6 +1264,7 @@ struct ContentView: View {
             panel.currentContentType = .pdf
         }
         panel.nameFieldStringValue = "Simple Layout.pdf"
+        panel.nameFieldLabel = "Export As:"
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
         panel.allowsOtherFileTypes = false
