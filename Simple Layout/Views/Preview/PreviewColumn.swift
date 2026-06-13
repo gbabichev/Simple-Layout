@@ -75,13 +75,13 @@ struct PreviewColumn: View {
 
                         arrangementControl
                     }
-                    .padding(16)
+                    .padding(.top, 16)
 
                     Spacer(minLength: 0)
                 }
                 .frame(width: proxy.size.width)
             }
-            .background(Color(nsColor: .textBackgroundColor).opacity(0.45))
+            //.background(Color(nsColor: .textBackgroundColor).opacity(0.45))
         }
     }
 
@@ -90,24 +90,26 @@ struct PreviewColumn: View {
             ZStack {
                 previewSheet(width: sheetWidth)
 
-                HStack {
-                    pageNavigationButton(
-                        systemImage: "chevron.left",
-                        isDisabled: activePageIndex == 0,
-                        help: "Previous preview page",
-                        action: previousPage
-                    )
+                if pageCount > 1 {
+                    HStack {
+                        pageNavigationButton(
+                            systemImage: "chevron.left",
+                            isDisabled: activePageIndex == 0,
+                            help: "Previous preview page",
+                            action: previousPage
+                        )
 
-                    Spacer()
+                        Spacer()
 
-                    pageNavigationButton(
-                        systemImage: "chevron.right",
-                        isDisabled: activePageIndex >= pageCount - 1,
-                        help: "Next preview page",
-                        action: nextPage
-                    )
+                        pageNavigationButton(
+                            systemImage: "chevron.right",
+                            isDisabled: activePageIndex >= pageCount - 1,
+                            help: "Next preview page",
+                            action: nextPage
+                        )
+                    }
+                    .padding(.horizontal, 4)
                 }
-                .padding(.horizontal, 4)
             }
             .frame(width: sheetWidth + 72)
 
@@ -121,11 +123,12 @@ struct PreviewColumn: View {
     private func previewSheetWidth(in availableSize: CGSize) -> CGFloat {
         let aspectRatio = pageSize.height > 0 ? pageSize.width / pageSize.height : 8.5 / 11.0
         let horizontalChrome: CGFloat = 136
-        let verticalChrome: CGFloat = 240
+        let verticalChrome: CGFloat = pageCount > 1 ? 288 : 240
+        let minimumPreviewWidth: CGFloat = pageCount > 1 ? 160 : 220
         let widthBound = availableSize.width - horizontalChrome
         let heightBound = (availableSize.height - verticalChrome) * aspectRatio
         let computedWidth = min(widthBound, heightBound)
-        return max(computedWidth, 220)
+        return max(computedWidth, minimumPreviewWidth)
     }
 
     @ViewBuilder
