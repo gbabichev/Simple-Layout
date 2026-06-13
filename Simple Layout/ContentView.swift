@@ -21,6 +21,7 @@ struct ContentView: View {
     @State private var isPresentingUnsavedCloseAlert = false
     @State private var hostWindow: NSWindow?
     @State private var pendingProjectOpenRetryTask: Task<Void, Never>?
+    @State private var currentProjectURL: URL?
     @State private var projectDisplayName: String?
     @State private var imageAccessIssues: [ImageAccessIssue] = []
     @State private var isPresentingImageReconnectPanel = false
@@ -547,6 +548,7 @@ struct ContentView: View {
                 canExportPDF: canExportPDF,
                 openProject: openProject,
                 saveProject: saveProject,
+                saveProjectAs: saveProjectAs,
                 importImages: addImages,
                 clearImages: clearImages,
                 previewPDF: previewPDF,
@@ -1251,6 +1253,7 @@ struct ContentView: View {
             let project = try LayoutProjectDocument.project(from: data)
             applyProject(project)
             clearLayoutHistory()
+            currentProjectURL = url
             markCurrentProjectSaved()
             updateProjectDisplayName(from: url)
             warnAboutInaccessibleImagesIfNeeded()
@@ -1266,7 +1269,29 @@ struct ContentView: View {
         saveProject(afterSave: nil, afterCancel: nil)
     }
 
+    private func saveProjectAs() {
+        saveProjectAs(afterSave: nil, afterCancel: nil)
+    }
+
     private func saveProject(
+        afterSave: (@MainActor () -> Void)?,
+        afterCancel: (@MainActor () -> Void)? = nil
+    ) {
+        guard let currentProjectURL else {
+            saveProjectAs(afterSave: afterSave, afterCancel: afterCancel)
+            return
+        }
+
+        let project = currentLayoutProject
+        writeProject(
+            project,
+            to: currentProjectURL,
+            afterSave: afterSave,
+            afterCancel: afterCancel
+        )
+    }
+
+    private func saveProjectAs(
         afterSave: (@MainActor () -> Void)?,
         afterCancel: (@MainActor () -> Void)? = nil
     ) {
@@ -1276,12 +1301,13 @@ struct ContentView: View {
         if #available(macOS 15.0, *) {
             panel.currentContentType = .simpleLayoutProject
         }
-        panel.nameFieldStringValue = "Simple Layout Project.simplelayout"
+        panel.directoryURL = currentProjectURL?.deletingLastPathComponent()
+        panel.nameFieldStringValue = currentProjectURL?.lastPathComponent ?? "Simple Layout Project.simplelayout"
         panel.nameFieldLabel = "Save As:"
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
         panel.allowsOtherFileTypes = false
-        panel.prompt = "Save"
+        panel.prompt = "Save As"
 
         configureModernSavePanel(panel)
 
@@ -1296,23 +1322,12 @@ struct ContentView: View {
                 return
             }
 
-            do {
-                let data = try LayoutProjectDocument.data(from: project)
-                try data.write(to: url, options: .atomic)
-                markProjectSaved(data)
-                updateProjectDisplayName(from: url)
-                Task { @MainActor in
-                    afterSave?()
-                }
-            } catch {
-                alert = AppAlert(
-                    title: "Save Project Failed",
-                    message: error.localizedDescription
-                )
-                Task { @MainActor in
-                    afterCancel?()
-                }
-            }
+            writeProject(
+                project,
+                to: url,
+                afterSave: afterSave,
+                afterCancel: afterCancel
+            )
         }
 
         if let window = NSApp.keyWindow ?? NSApp.mainWindow {
@@ -1320,6 +1335,32 @@ struct ContentView: View {
         } else {
             let response = panel.runModal()
             handleResponse(response)
+        }
+    }
+
+    private func writeProject(
+        _ project: LayoutProject,
+        to url: URL,
+        afterSave: (@MainActor () -> Void)?,
+        afterCancel: (@MainActor () -> Void)?
+    ) {
+        do {
+            let data = try LayoutProjectDocument.data(from: project)
+            try data.write(to: url, options: .atomic)
+            currentProjectURL = url
+            markProjectSaved(data)
+            updateProjectDisplayName(from: url)
+            Task { @MainActor in
+                afterSave?()
+            }
+        } catch {
+            alert = AppAlert(
+                title: "Save Project Failed",
+                message: error.localizedDescription
+            )
+            Task { @MainActor in
+                afterCancel?()
+            }
         }
     }
 

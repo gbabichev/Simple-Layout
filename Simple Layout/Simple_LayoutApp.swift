@@ -79,9 +79,17 @@ private struct SimpleLayoutCommands: Commands {
             Button {
                 layoutFileCommand?.saveProject()
             } label: {
-                Label("Save Project…", systemImage: "tray.and.arrow.down")
+                Label("Save Project", systemImage: "tray.and.arrow.down")
             }
             .keyboardShortcut("s", modifiers: [.command])
+            .disabled(layoutFileCommand == nil)
+
+            Button {
+                layoutFileCommand?.saveProjectAs()
+            } label: {
+                Label("Save Project As…", systemImage: "square.and.arrow.down.on.square")
+            }
+            .keyboardShortcut("s", modifiers: [.command, .shift])
             .disabled(layoutFileCommand == nil)
 
             Button {

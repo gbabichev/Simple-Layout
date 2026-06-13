@@ -18,6 +18,7 @@ struct LayoutFileCommand {
     let canExportPDF: Bool
     let openProject: () -> Void
     let saveProject: () -> Void
+    let saveProjectAs: () -> Void
     let importImages: () -> Void
     let clearImages: () -> Void
     let previewPDF: () -> Void
