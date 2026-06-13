@@ -24,31 +24,31 @@ struct HeaderControls: View {
             InspectorGroup("Typography") {
                 VStack(alignment: .leading, spacing: 10) {
                     SettingsRow("Font", subtitle: "Select the system font design and weight.") {
-                        HStack(spacing: 10) {
+                        HStack(spacing: 8) {
                             Picker("Family", selection: $headerFontFamily) {
                                 ForEach(HeaderFontFamily.allCases) { family in
                                     Text(family.label).tag(family)
                                 }
                             }
-                            .frame(width: 160)
+                            .frame(width: 132)
 
                             Picker("Weight", selection: $headerFontWeight) {
                                 ForEach(HeaderFontWeight.allCases) { weight in
                                     Text(weight.label).tag(weight)
                                 }
                             }
-                            .frame(width: 138)
+                            .frame(width: 112)
                         }
                     }
 
                     ControlRow("Size") {
-                        HStack(spacing: 12) {
+                        HStack(spacing: 10) {
                             Slider(value: $headerFontSize, in: 8...72, step: 1)
-                                .frame(width: 240)
+                                .frame(width: 156)
 
                             Text("\(Int(headerFontSize)) pt")
                                 .monospacedDigit()
-                                .frame(width: 54, alignment: .trailing)
+                                .frame(width: 48, alignment: .trailing)
 
                             ResetValueButton(title: "Reset header font size") {
                                 headerFontSize = LayoutDefaults.headerFontSize
@@ -68,7 +68,7 @@ struct HeaderControls: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-                    .frame(width: 240)
+                    .frame(width: 220)
                 }
             }
 

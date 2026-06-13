@@ -13,7 +13,7 @@ struct HeaderTextEditor: View {
 
     var body: some View {
         HeaderTextView(text: $text, placeholder: "Header text")
-            .frame(maxWidth: .infinity, minHeight: 96, maxHeight: 96)
+            .frame(minHeight: 96, maxHeight: 96)
             .background(Color(nsColor: .textBackgroundColor).opacity(0.65), in: RoundedRectangle(cornerRadius: 6))
             .overlay {
                 RoundedRectangle(cornerRadius: 6)

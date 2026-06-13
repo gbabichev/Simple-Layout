@@ -75,7 +75,6 @@ struct UpdateAvailableOverlayView: View {
                         .font(.callout)
                         .foregroundStyle(.primary)
                         .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(minHeight: 180, maxHeight: 300)

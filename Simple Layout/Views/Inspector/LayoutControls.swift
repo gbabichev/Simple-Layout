@@ -25,12 +25,12 @@ struct LayoutControls: View {
                 }
                 .pickerStyle(.menu)
                 .labelsHidden()
-                .frame(width: 160)
+                .frame(width: 132)
             }
 
             if selectedGrid == .custom {
                 SettingsRow("Custom Grid", subtitle: "Set the number of image slots on each page.") {
-                    HStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 8) {
                         Stepper(value: $customColumns, in: 1...12) {
                             Text("Columns \(customColumns)")
                                 .monospacedDigit()
@@ -52,17 +52,17 @@ struct LayoutControls: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 160)
+                .frame(width: 132)
             }
 
             SettingsRow("Margins", subtitle: "Space between the page edge and content.") {
-                HStack(spacing: 12) {
+                HStack(spacing: 10) {
                     Slider(value: $pageMargin, in: 0...108, step: 1)
-                        .frame(width: 200)
+                        .frame(width: 156)
 
                     Text("\(Int(pageMargin)) pt")
                         .monospacedDigit()
-                        .frame(width: 48, alignment: .trailing)
+                        .frame(width: 44, alignment: .trailing)
 
                     ResetValueButton(title: "Reset margins") {
                         pageMargin = LayoutDefaults.pageMargin
@@ -71,13 +71,13 @@ struct LayoutControls: View {
             }
 
             SettingsRow("Padding", subtitle: "Space between image tiles.") {
-                HStack(spacing: 12) {
+                HStack(spacing: 10) {
                     Slider(value: $imageTilePadding, in: 0...36, step: 1)
-                        .frame(width: 200)
+                        .frame(width: 156)
 
                     Text("\(Int(imageTilePadding)) pt")
                         .monospacedDigit()
-                        .frame(width: 48, alignment: .trailing)
+                        .frame(width: 44, alignment: .trailing)
 
                     ResetValueButton(title: "Reset padding") {
                         imageTilePadding = LayoutDefaults.imageTilePadding

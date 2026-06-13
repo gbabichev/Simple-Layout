@@ -67,6 +67,7 @@ struct ContentView: View {
     @State private var isPresentingProjectSavePanel = false
     @State private var isPresentingProjectImporter = false
     @State private var isGeneratingPreview = false
+    @State private var isInspectorPresented = true
     @State private var previewPageIndex = 0
     @State private var noteEditor: ImageNoteEditorState?
 
@@ -343,13 +344,16 @@ struct ContentView: View {
                 remove: removeImage,
                 removeLibraryImage: removeLibraryImage
             )
-            .navigationSplitViewColumnWidth(min: 200, ideal: 200, max: 440)
+            .navigationSplitViewColumnWidth(min: 300, ideal: 280)
         } detail: {
             settingsView
                 .navigationTitle(layoutNavigationTitle)
                 .navigationSubtitle(layoutNavigationSubtitle)
+                .inspector(isPresented: $isInspectorPresented) {
+                    inspectorView
+                }
         }
-        .frame(minWidth: 1320, minHeight: 640)
+        .frame(minHeight: 640)
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
                 Button {
@@ -357,6 +361,7 @@ struct ContentView: View {
                 } label: {
                     Label("Open Project", systemImage: "folder")
                 }
+                .labelStyle(.iconOnly)
                 .keyboardShortcut("o", modifiers: [.command])
                 .help("Open a Simple Layout project")
 
@@ -365,6 +370,7 @@ struct ContentView: View {
                 } label: {
                     Label("Save Project", systemImage: "tray.and.arrow.down")
                 }
+                .labelStyle(.iconOnly)
                 .keyboardShortcut("s", modifiers: [.command])
                 .help("Save this layout as a project")
             }
@@ -375,22 +381,25 @@ struct ContentView: View {
                 } label: {
                     Label("Add File", systemImage: "plus")
                 }
+                .labelStyle(.iconOnly)
                 .keyboardShortcut("i", modifiers: [.command])
                 .help("Add image files (Command-I)")
 
-                Button {
-                    clearImages()
-                } label: {
-                    Label("Clear", systemImage: "trash")
-                }
-                .disabled(!canClearImages)
-                .help("Clear selected images")
+//                Button {
+//                    clearImages()
+//                } label: {
+//                    Label("Clear", systemImage: "trash")
+//                }
+//                .labelStyle(.iconOnly)
+//                .disabled(!canClearImages)
+//                .help("Clear selected images")
 
                 Button {
                     previewPDF()
                 } label: {
                     Label(isGeneratingPreview ? "Previewing" : "Preview", systemImage: "eye")
                 }
+                .labelStyle(.iconOnly)
                 .keyboardShortcut("y", modifiers: [.command])
                 .disabled(!canGeneratePDF)
                 .help("Preview PDF with Quick Look (Command-Y)")
@@ -400,9 +409,20 @@ struct ContentView: View {
                 } label: {
                     Label(isExporting ? "Exporting" : "Export", systemImage: "square.and.arrow.down")
                 }
+                .labelStyle(.iconOnly)
                 .keyboardShortcut("e", modifiers: [.command, .shift])
                 .disabled(!canExportPDF)
                 .help("Export PDF (Shift-Command-E)")
+            }
+
+            ToolbarItem {
+                Button {
+                    isInspectorPresented.toggle()
+                } label: {
+                    Label("Inspector", systemImage: "sidebar.right")
+                }
+                .labelStyle(.iconOnly)
+                .help(isInspectorPresented ? "Hide inspector" : "Show inspector")
             }
         }
         .alert(item: $alert) { alert in
@@ -541,78 +561,76 @@ struct ContentView: View {
     }
 
     private var settingsView: some View {
-        HStack(spacing: 0) {
-            PreviewColumn(
-                gridDimensions: gridDimensions,
-                pageSize: currentPageSize,
-                orientation: orientation,
-                cellSpacing: CGFloat(imageTilePadding),
-                pageMargin: CGFloat(pageMargin),
-                imageScaleMode: imageScaleMode,
-                imageSlots: previewPageImageSlots,
-                arrangementMode: arrangementModeBinding,
-                activePageIndex: activePreviewPageIndex,
-                pageCount: pageCount,
-                showsPageNumber: showsPageNumbers,
-                pageNumberPlacement: pageNumberPlacement,
-                header: headerSettings,
-                note: noteSettings,
-                pageSizeDescription: pageSizeDescription,
-                imageCount: placedImageCount,
-                exportMessage: exportMessage,
-                pageStartIndex: activePreviewPageStartIndex,
-                placeImage: placeImage,
-                removeImage: removeImage,
-                editNote: editNote,
-                rotateImage: rotateImage,
-                previewPage: previewActivePagePDF,
-                addBlankPage: addBlankPageAfterCurrentPage,
-                removePage: removeCurrentPage,
-                movePageEarlier: moveCurrentPageEarlier,
-                movePageLater: moveCurrentPageLater,
-                previousPage: {
-                    previewPageIndex = max(activePreviewPageIndex - 1, 0)
-                },
-                nextPage: {
-                    previewPageIndex = min(activePreviewPageIndex + 1, max(pageCount - 1, 0))
-                }
-            )
-
-            Divider()
-
-            InspectorColumn(
-                selectedGrid: $selectedGrid,
-                customColumns: $customColumns,
-                customRows: $customRows,
-                imageTilePadding: $imageTilePadding,
-                pageMargin: $pageMargin,
-                imageScaleMode: $imageScaleMode,
-                selectedPageSize: $selectedPageSize,
-                customPageWidth: $customPageWidth,
-                customPageHeight: $customPageHeight,
-                orientation: $orientation,
-                showsPageNumbers: $showsPageNumbers,
-                pageNumberPlacement: $pageNumberPlacement,
-                pdfCompression: $pdfCompression,
-                headerText: $headerText,
-                headerFontFamily: $headerFontFamily,
-                headerFontWeight: $headerFontWeight,
-                headerFontSize: $headerFontSize,
-                headerAlignment: $headerAlignment,
-                showsHeaderRule: $showsHeaderRule,
-                noteFontFamily: $noteFontFamily,
-                noteFontWeight: $noteFontWeight,
-                noteFontSize: $noteFontSize,
-                noteAlignment: $noteAlignment,
-                noteTemplatePreset: $noteTemplatePreset,
-                customNoteTemplatePattern: $customNoteTemplatePattern,
-                canApplyNoteTemplate: placedImageCount > 0,
-                pageSizeDescription: pageSizeDescription,
-                applyNoteTemplate: applyNoteTemplate,
-                clearNotes: clearImageNotes
-            )
-        }
+        PreviewColumn(
+            gridDimensions: gridDimensions,
+            pageSize: currentPageSize,
+            orientation: orientation,
+            cellSpacing: CGFloat(imageTilePadding),
+            pageMargin: CGFloat(pageMargin),
+            imageScaleMode: imageScaleMode,
+            imageSlots: previewPageImageSlots,
+            arrangementMode: arrangementModeBinding,
+            activePageIndex: activePreviewPageIndex,
+            pageCount: pageCount,
+            showsPageNumber: showsPageNumbers,
+            pageNumberPlacement: pageNumberPlacement,
+            header: headerSettings,
+            note: noteSettings,
+            pageSizeDescription: pageSizeDescription,
+            imageCount: placedImageCount,
+            exportMessage: exportMessage,
+            pageStartIndex: activePreviewPageStartIndex,
+            placeImage: placeImage,
+            removeImage: removeImage,
+            editNote: editNote,
+            rotateImage: rotateImage,
+            previewPage: previewActivePagePDF,
+            addBlankPage: addBlankPageAfterCurrentPage,
+            removePage: removeCurrentPage,
+            movePageEarlier: moveCurrentPageEarlier,
+            movePageLater: moveCurrentPageLater,
+            previousPage: {
+                previewPageIndex = max(activePreviewPageIndex - 1, 0)
+            },
+            nextPage: {
+                previewPageIndex = min(activePreviewPageIndex + 1, max(pageCount - 1, 0))
+            }
+        )
         .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private var inspectorView: some View {
+        InspectorColumn(
+            selectedGrid: $selectedGrid,
+            customColumns: $customColumns,
+            customRows: $customRows,
+            imageTilePadding: $imageTilePadding,
+            pageMargin: $pageMargin,
+            imageScaleMode: $imageScaleMode,
+            selectedPageSize: $selectedPageSize,
+            customPageWidth: $customPageWidth,
+            customPageHeight: $customPageHeight,
+            orientation: $orientation,
+            showsPageNumbers: $showsPageNumbers,
+            pageNumberPlacement: $pageNumberPlacement,
+            pdfCompression: $pdfCompression,
+            headerText: $headerText,
+            headerFontFamily: $headerFontFamily,
+            headerFontWeight: $headerFontWeight,
+            headerFontSize: $headerFontSize,
+            headerAlignment: $headerAlignment,
+            showsHeaderRule: $showsHeaderRule,
+            noteFontFamily: $noteFontFamily,
+            noteFontWeight: $noteFontWeight,
+            noteFontSize: $noteFontSize,
+            noteAlignment: $noteAlignment,
+            noteTemplatePreset: $noteTemplatePreset,
+            customNoteTemplatePattern: $customNoteTemplatePattern,
+            canApplyNoteTemplate: placedImageCount > 0,
+            pageSizeDescription: pageSizeDescription,
+            applyNoteTemplate: applyNoteTemplate,
+            clearNotes: clearImageNotes
+        )
     }
 
     private func formattedInches(_ value: CGFloat) -> String {

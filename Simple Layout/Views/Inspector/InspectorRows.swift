@@ -19,7 +19,7 @@ struct ToolSection<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Image(systemName: systemImage)
                     .font(.system(size: 13, weight: .semibold))
@@ -32,7 +32,6 @@ struct ToolSection<Content: View>: View {
 
             content
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -46,14 +45,14 @@ struct ControlRow<Content: View>: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .foregroundStyle(.secondary)
-                .frame(width: 82, alignment: .leading)
 
             content
+                .labelsHidden()
+                .controlSize(.regular)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -69,7 +68,7 @@ struct SettingsRow<Control: View>: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
+        VStack(alignment: .leading, spacing: 6) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
 
@@ -80,13 +79,10 @@ struct SettingsRow<Control: View>: View {
                 }
             }
 
-            Spacer(minLength: 10)
-
             control
                 .labelsHidden()
-                .controlSize(.large)
+                .controlSize(.regular)
         }
-        .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
     }
 }
 
@@ -109,7 +105,6 @@ struct InspectorGroup<Content: View>: View {
 
             content
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

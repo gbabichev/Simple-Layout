@@ -47,7 +47,6 @@ struct AboutView: View {
                 AboutRow(label: "Developer", value: "George Babichev")
                 AboutRow(label: "Copyright", value: "© \(Calendar.current.component(.year, from: Date())) George Babichev")
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
 
             if let devPhoto = NSImage(named: "gbabichev") {
                 HStack(spacing: 12) {
@@ -67,7 +66,6 @@ struct AboutView: View {
                         }
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             Divider()
@@ -140,7 +138,6 @@ struct AboutOverlayView: View {
             VStack {
                 ZStack(alignment: .topTrailing) {
                     AboutView()
-                        .frame(maxWidth: 380)
                         .background(
                             RoundedRectangle(cornerRadius: 24, style: .continuous)
                                 .fill(Color(NSColor.windowBackgroundColor))
@@ -166,7 +163,7 @@ struct AboutOverlayView: View {
                 }
             }
             .padding(40)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+            .frame(maxHeight: .infinity, alignment: .center)
         }
         .transition(.opacity)
         .onExitCommand {

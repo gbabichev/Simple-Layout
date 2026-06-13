@@ -29,14 +29,14 @@ struct NoteControls: View {
                                 Text(preset.label).tag(preset)
                             }
                         }
-                        .frame(width: 240)
+                        .frame(width: 220)
                     }
 
                     if noteTemplatePreset == .custom {
                         SettingsRow("Pattern", subtitle: "{n}, {A}, {page}, {slot}, {row}, {col}") {
                             TextField("Step {n}", text: $customNoteTemplatePattern)
                                 .textFieldStyle(.roundedBorder)
-                                .frame(width: 240)
+                                .frame(width: 220)
                         }
                     }
 
@@ -63,31 +63,31 @@ struct NoteControls: View {
             InspectorGroup("Typography") {
                 VStack(alignment: .leading, spacing: 10) {
                     SettingsRow("Font", subtitle: "Select the system font design and weight.") {
-                        HStack(spacing: 10) {
+                        HStack(spacing: 8) {
                             Picker("Family", selection: $noteFontFamily) {
                                 ForEach(HeaderFontFamily.allCases) { family in
                                     Text(family.label).tag(family)
                                 }
                             }
-                            .frame(width: 160)
+                            .frame(width: 132)
 
                             Picker("Weight", selection: $noteFontWeight) {
                                 ForEach(HeaderFontWeight.allCases) { weight in
                                     Text(weight.label).tag(weight)
                                 }
                             }
-                            .frame(width: 138)
+                            .frame(width: 112)
                         }
                     }
 
                     ControlRow("Size") {
-                        HStack(spacing: 12) {
+                        HStack(spacing: 10) {
                             Slider(value: $noteFontSize, in: 6...36, step: 1)
-                                .frame(width: 240)
+                                .frame(width: 156)
 
                             Text("\(Int(noteFontSize)) pt")
                                 .monospacedDigit()
-                                .frame(width: 54, alignment: .trailing)
+                                .frame(width: 48, alignment: .trailing)
 
                             ResetValueButton(title: "Reset note font size") {
                                 noteFontSize = LayoutDefaults.noteFontSize
@@ -107,7 +107,7 @@ struct NoteControls: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-                    .frame(width: 240)
+                    .frame(width: 220)
                 }
             }
         }

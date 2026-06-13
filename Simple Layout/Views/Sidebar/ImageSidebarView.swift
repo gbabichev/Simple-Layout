@@ -25,7 +25,7 @@ struct ImageSidebarView: View {
                     "No Images",
                     systemImage: "photo.on.rectangle.angled"
                 )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(maxHeight: .infinity)
             } else {
                 List {
                     ForEach(items) { item in

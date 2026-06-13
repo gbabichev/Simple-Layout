@@ -26,7 +26,7 @@ struct PageControls: View {
                         Text(preset.label).tag(preset)
                     }
                 }
-                .frame(width: 280)
+                .frame(width: 220)
             }
 
             if selectedPageSize == .custom {
@@ -46,7 +46,7 @@ struct PageControls: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 220)
+                .frame(width: 196)
             }
 
             SettingsRow("Page Numbers", subtitle: "Show a small number in the PDF footer.") {
@@ -64,7 +64,7 @@ struct PageControls: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-                    .frame(width: 260)
+                    .frame(width: 220)
                 }
             }
 
@@ -75,7 +75,7 @@ struct PageControls: View {
                     }
                 }
                 .pickerStyle(.menu)
-                .frame(width: 180)
+                .frame(width: 148)
             }
         }
     }

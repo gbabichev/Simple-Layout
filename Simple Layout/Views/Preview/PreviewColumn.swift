@@ -59,29 +59,38 @@ struct PreviewColumn: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                previewPager
+        GeometryReader { proxy in
+            let sheetWidth = previewSheetWidth(in: proxy.size)
 
-                pageTools
+            ScrollView {
+                HStack(alignment: .top, spacing: 0) {
+                    Spacer(minLength: 0)
 
-                arrangementControl
+                    VStack(spacing: 24) {
+                        previewPager(sheetWidth: sheetWidth)
 
-                previewSummary
+                        pageTools
 
-                exportSummary
+                        arrangementControl
+
+                        previewSummary
+
+                        exportSummary
+                    }
+                    .padding(32)
+
+                    Spacer(minLength: 0)
+                }
+                .frame(width: proxy.size.width)
             }
-            .padding(32)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(nsColor: .textBackgroundColor).opacity(0.45))
         }
-        .frame(minWidth: 460, idealWidth: 520, maxWidth: 580)
-        .background(Color(nsColor: .textBackgroundColor).opacity(0.45))
     }
 
-    private var previewPager: some View {
+    private func previewPager(sheetWidth: CGFloat) -> some View {
         VStack(spacing: 12) {
             ZStack {
-                previewSheet
+                previewSheet(width: sheetWidth)
 
                 HStack {
                     pageNavigationButton(
@@ -102,19 +111,23 @@ struct PreviewColumn: View {
                 }
                 .padding(.horizontal, 4)
             }
-            .frame(width: previewPagerWidth)
-            .frame(maxWidth: .infinity, alignment: .center)
+            .frame(width: sheetWidth + 72)
 
             Text("Preview page \(activePageIndex + 1) of \(max(pageCount, 1))")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
-                .frame(maxWidth: .infinity, alignment: .center)
         }
     }
 
-    private var previewPagerWidth: CGFloat {
-        (orientation == .portrait ? 310 : 390) + 72
+    private func previewSheetWidth(in availableSize: CGSize) -> CGFloat {
+        let aspectRatio = pageSize.height > 0 ? pageSize.width / pageSize.height : 8.5 / 11.0
+        let horizontalChrome: CGFloat = 136
+        let verticalChrome: CGFloat = 320
+        let widthBound = availableSize.width - horizontalChrome
+        let heightBound = (availableSize.height - verticalChrome) * aspectRatio
+        let computedWidth = min(widthBound, heightBound)
+        return max(computedWidth, 220)
     }
 
     private func pageNavigationButton(
@@ -134,7 +147,7 @@ struct PreviewColumn: View {
         .help(help)
     }
 
-    private var previewSheet: some View {
+    private func previewSheet(width: CGFloat) -> some View {
         LayoutPreview(
             dimensions: gridDimensions,
             pageSize: pageSize,
@@ -152,7 +165,8 @@ struct PreviewColumn: View {
             placeImage: placeImage,
             removeImage: removeImage,
             editNote: editNote,
-            rotateImage: rotateImage
+            rotateImage: rotateImage,
+            previewWidth: width
         )
         .contextMenu {
             Button {
@@ -207,7 +221,6 @@ struct PreviewColumn: View {
             }
             .controlSize(.large)
         }
-        .frame(maxWidth: .infinity, alignment: .center)
     }
 
     @ViewBuilder
@@ -268,7 +281,6 @@ struct PreviewColumn: View {
             .frame(width: 180)
         }
         .controlSize(.large)
-        .frame(maxWidth: .infinity, alignment: .center)
     }
 
     private var previewSummary: some View {

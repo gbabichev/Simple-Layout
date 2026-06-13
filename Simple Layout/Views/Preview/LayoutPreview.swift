@@ -26,14 +26,11 @@ struct LayoutPreview: View {
     let removeImage: (Int) -> Void
     let editNote: (Int) -> Void
     let rotateImage: (Int) -> Void
+    let previewWidth: CGFloat
 
     private var previewAspectRatio: CGFloat {
         guard pageSize.height > 0 else { return 8.5 / 11.0 }
         return pageSize.width / pageSize.height
-    }
-
-    private var previewWidth: CGFloat {
-        orientation == .portrait ? 310 : 390
     }
 
     private var previewScale: CGFloat {
@@ -126,7 +123,6 @@ struct LayoutPreview: View {
         }
         .aspectRatio(previewAspectRatio, contentMode: .fit)
         .frame(width: previewWidth)
-        .frame(maxWidth: .infinity, alignment: .center)
     }
 
     private func previewLayout(in size: CGSize) -> PreviewPageLayout {
@@ -374,7 +370,6 @@ private struct PreviewImageCell: View {
                         .foregroundStyle(.black)
                         .lineLimit(3)
                         .multilineTextAlignment(note.alignment.swiftUITextAlignment)
-                        .frame(maxWidth: .infinity, alignment: note.alignment.swiftUIFrameAlignment)
                         .padding(.horizontal, 4)
                         .padding(.vertical, 3)
 

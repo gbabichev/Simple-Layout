@@ -39,61 +39,112 @@ struct InspectorColumn: View {
     let applyNoteTemplate: () -> Void
     let clearNotes: () -> Void
 
+    @State private var selectedTab: InspectorTab = .layoutPages
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                ToolSection("Layout", systemImage: "square.grid.2x2") {
-                    LayoutControls(
-                        selectedGrid: $selectedGrid,
-                        customColumns: $customColumns,
-                        customRows: $customRows,
-                        imageTilePadding: $imageTilePadding,
-                        pageMargin: $pageMargin,
-                        imageScaleMode: $imageScaleMode
-                    )
-                }
-
-                ToolSection("Page", systemImage: "doc") {
-                    PageControls(
-                        selectedPageSize: $selectedPageSize,
-                        customPageWidth: $customPageWidth,
-                        customPageHeight: $customPageHeight,
-                        orientation: $orientation,
-                        showsPageNumbers: $showsPageNumbers,
-                        pageNumberPlacement: $pageNumberPlacement,
-                        pdfCompression: $pdfCompression,
-                        pageSizeDescription: pageSizeDescription
-                    )
-                }
-
-                ToolSection("Header", systemImage: "textformat") {
-                    HeaderControls(
-                        headerText: $headerText,
-                        headerFontFamily: $headerFontFamily,
-                        headerFontWeight: $headerFontWeight,
-                        headerFontSize: $headerFontSize,
-                        headerAlignment: $headerAlignment,
-                        showsHeaderRule: $showsHeaderRule
-                    )
-                }
-
-                ToolSection("Notes", systemImage: "note.text") {
-                    NoteControls(
-                        noteFontFamily: $noteFontFamily,
-                        noteFontWeight: $noteFontWeight,
-                        noteFontSize: $noteFontSize,
-                        noteAlignment: $noteAlignment,
-                        noteTemplatePreset: $noteTemplatePreset,
-                        customNoteTemplatePattern: $customNoteTemplatePattern,
-                        canApplyTemplate: canApplyNoteTemplate,
-                        applyTemplate: applyNoteTemplate,
-                        clearNotes: clearNotes
-                    )
+        VStack(spacing: 0) {
+            Picker("Settings", selection: $selectedTab) {
+                ForEach(InspectorTab.allCases) { tab in
+                    Label(tab.title, systemImage: tab.systemImage)
+                        .tag(tab)
                 }
             }
-            .padding(22)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, 14)
+            .padding(.top, 14)
+            .padding(.bottom, 10)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    switch selectedTab {
+                    case .layoutPages:
+                        layoutPagesContent
+                    case .headerNotes:
+                        headerNotesContent
+                    }
+                }
+                .padding(16)
+            }
         }
-        .frame(minWidth: 420, idealWidth: 520, maxWidth: .infinity, alignment: .leading)
+        .frame(maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var layoutPagesContent: some View {
+        Group {
+            ToolSection("Layout", systemImage: "square.grid.2x2") {
+                LayoutControls(
+                    selectedGrid: $selectedGrid,
+                    customColumns: $customColumns,
+                    customRows: $customRows,
+                    imageTilePadding: $imageTilePadding,
+                    pageMargin: $pageMargin,
+                    imageScaleMode: $imageScaleMode
+                )
+            }
+
+            ToolSection("Page", systemImage: "doc") {
+                PageControls(
+                    selectedPageSize: $selectedPageSize,
+                    customPageWidth: $customPageWidth,
+                    customPageHeight: $customPageHeight,
+                    orientation: $orientation,
+                    showsPageNumbers: $showsPageNumbers,
+                    pageNumberPlacement: $pageNumberPlacement,
+                    pdfCompression: $pdfCompression,
+                    pageSizeDescription: pageSizeDescription
+                )
+            }
+        }
+    }
+
+    private var headerNotesContent: some View {
+        Group {
+            ToolSection("Header", systemImage: "textformat") {
+                HeaderControls(
+                    headerText: $headerText,
+                    headerFontFamily: $headerFontFamily,
+                    headerFontWeight: $headerFontWeight,
+                    headerFontSize: $headerFontSize,
+                    headerAlignment: $headerAlignment,
+                    showsHeaderRule: $showsHeaderRule
+                )
+            }
+
+            ToolSection("Notes", systemImage: "note.text") {
+                NoteControls(
+                    noteFontFamily: $noteFontFamily,
+                    noteFontWeight: $noteFontWeight,
+                    noteFontSize: $noteFontSize,
+                    noteAlignment: $noteAlignment,
+                    noteTemplatePreset: $noteTemplatePreset,
+                    customNoteTemplatePattern: $customNoteTemplatePattern,
+                    canApplyTemplate: canApplyNoteTemplate,
+                    applyTemplate: applyNoteTemplate,
+                    clearNotes: clearNotes
+                )
+            }
+        }
+    }
+}
+
+private enum InspectorTab: String, CaseIterable, Identifiable {
+    case layoutPages
+    case headerNotes
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .layoutPages: "Layout & Pages"
+        case .headerNotes: "Header & Notes"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .layoutPages: "square.grid.2x2"
+        case .headerNotes: "textformat"
+        }
     }
 }

@@ -23,6 +23,5 @@ struct SummaryMetric: View {
                 .fontWeight(.semibold)
                 .monospacedDigit()
         }
-        .frame(minWidth: 92, alignment: .leading)
     }
 }
