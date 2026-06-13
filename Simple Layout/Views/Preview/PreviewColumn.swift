@@ -15,6 +15,7 @@ struct PreviewColumn: View {
     let pageMargin: CGFloat
     let imageScaleMode: ImageScaleMode
     let imageSlots: [ImageFile?]
+    let allImageSlots: [ImageFile?]
     @Binding var arrangementMode: ImageArrangementMode
     let activePageIndex: Int
     let pageCount: Int
@@ -35,6 +36,7 @@ struct PreviewColumn: View {
     let movePageLater: () -> Void
     let previousPage: () -> Void
     let nextPage: () -> Void
+    let selectPage: (Int) -> Void
 
     private var canPreviewPage: Bool {
         imageSlots.contains { $0 != nil }
@@ -64,8 +66,10 @@ struct PreviewColumn: View {
                 HStack(alignment: .top, spacing: 0) {
                     Spacer(minLength: 0)
 
-                    VStack(spacing: 24) {
+                    VStack(spacing: 16) {
                         previewPager(sheetWidth: sheetWidth)
+
+                        pageThumbnailStrip(width: sheetWidth + 72)
 
                         pageTools
 
@@ -122,6 +126,40 @@ struct PreviewColumn: View {
         let heightBound = (availableSize.height - verticalChrome) * aspectRatio
         let computedWidth = min(widthBound, heightBound)
         return max(computedWidth, 220)
+    }
+
+    @ViewBuilder
+    private func pageThumbnailStrip(width: CGFloat) -> some View {
+        if pageCount > 1 {
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 10) {
+                    ForEach(0..<pageCount, id: \.self) { pageIndex in
+                        PageThumbnailButton(
+                            dimensions: gridDimensions,
+                            pageSize: pageSize,
+                            orientation: orientation,
+                            cellSpacing: cellSpacing,
+                            pageMargin: pageMargin,
+                            imageScaleMode: imageScaleMode,
+                            imageSlots: imageSlots(for: pageIndex),
+                            pageNumber: pageIndex + 1,
+                            isSelected: pageIndex == activePageIndex,
+                            showsPageNumber: showsPageNumber,
+                            pageNumberPlacement: pageNumberPlacement,
+                            header: header,
+                            note: note,
+                            select: {
+                                selectPage(pageIndex)
+                            }
+                        )
+                    }
+                }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 6)
+            }
+            .scrollIndicators(.never)
+            .frame(width: width, height: 88)
+        }
     }
 
     private func pageNavigationButton(
@@ -202,6 +240,18 @@ struct PreviewColumn: View {
         }
     }
 
+    private func imageSlots(for pageIndex: Int) -> [ImageFile?] {
+        let capacity = max(gridDimensions.capacity, 0)
+        guard capacity > 0 else { return [] }
+
+        let startIndex = pageIndex * capacity
+        return (0..<capacity).map { offset in
+            let slotIndex = startIndex + offset
+            guard allImageSlots.indices.contains(slotIndex) else { return nil }
+            return allImageSlots[slotIndex]
+        }
+    }
+
     private var pageTools: some View {
         VStack(spacing: 12) {
             Text("Page Tools")
@@ -277,4 +327,70 @@ struct PreviewColumn: View {
         .controlSize(.large)
     }
 
+}
+
+private struct PageThumbnailButton: View {
+    let dimensions: GridDimensions
+    let pageSize: CGSize
+    let orientation: PageOrientation
+    let cellSpacing: CGFloat
+    let pageMargin: CGFloat
+    let imageScaleMode: ImageScaleMode
+    let imageSlots: [ImageFile?]
+    let pageNumber: Int
+    let isSelected: Bool
+    let showsPageNumber: Bool
+    let pageNumberPlacement: PageNumberPlacement
+    let header: HeaderSettings
+    let note: NoteSettings
+    let select: () -> Void
+
+    private let thumbnailWidth: CGFloat = 50
+
+    var body: some View {
+        VStack(spacing: 3) {
+            LayoutPreview(
+                dimensions: dimensions,
+                pageSize: pageSize,
+                orientation: orientation,
+                cellSpacing: cellSpacing,
+                pageMargin: pageMargin,
+                imageScaleMode: imageScaleMode,
+                imageSlots: imageSlots,
+                pageStartIndex: 0,
+                pageNumber: pageNumber,
+                showsPageNumber: showsPageNumber,
+                pageNumberPlacement: pageNumberPlacement,
+                header: header,
+                note: note,
+                placeImage: { _, _ in },
+                removeImage: { _ in },
+                editNote: { _ in },
+                rotateImage: { _ in },
+                previewWidth: thumbnailWidth,
+                shadowStyle: .thumbnail
+            )
+            .allowsHitTesting(false)
+            .overlay {
+                RoundedRectangle(cornerRadius: 7)
+                    .stroke(
+                        isSelected ? Color.accentColor : Color.black.opacity(0.08),
+                        lineWidth: isSelected ? 2 : 1
+                    )
+            }
+
+            Text("\(pageNumber)")
+                .font(.caption2)
+                .fontWeight(isSelected ? .semibold : .regular)
+                .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                .monospacedDigit()
+        }
+        .padding(2)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: select)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Show page \(pageNumber)")
+        .accessibilityAddTraits(.isButton)
+        .help("Show page \(pageNumber)")
+    }
 }

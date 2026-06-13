@@ -27,6 +27,7 @@ struct LayoutPreview: View {
     let editNote: (Int) -> Void
     let rotateImage: (Int) -> Void
     let previewWidth: CGFloat
+    var shadowStyle: LayoutPreviewShadowStyle = .standard
 
     private var previewAspectRatio: CGFloat {
         guard pageSize.height > 0 else { return 8.5 / 11.0 }
@@ -58,7 +59,11 @@ struct LayoutPreview: View {
         ZStack {
             RoundedRectangle(cornerRadius: 8)
                 .fill(Color.white)
-                .shadow(color: .black.opacity(0.12), radius: 14, y: 6)
+                .shadow(
+                    color: .black.opacity(shadowStyle.opacity),
+                    radius: shadowStyle.radius,
+                    y: shadowStyle.yOffset
+                )
 
             GeometryReader { proxy in
                 let layout = previewLayout(in: proxy.size)
@@ -189,6 +194,38 @@ struct LayoutPreview: View {
             width: layout.cellWidth,
             height: layout.cellHeight
         )
+    }
+}
+
+enum LayoutPreviewShadowStyle {
+    case standard
+    case thumbnail
+
+    var opacity: Double {
+        switch self {
+        case .standard:
+            0.12
+        case .thumbnail:
+            0.08
+        }
+    }
+
+    var radius: CGFloat {
+        switch self {
+        case .standard:
+            14
+        case .thumbnail:
+            4
+        }
+    }
+
+    var yOffset: CGFloat {
+        switch self {
+        case .standard:
+            6
+        case .thumbnail:
+            1
+        }
     }
 }
 

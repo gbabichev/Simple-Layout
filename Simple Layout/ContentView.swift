@@ -579,6 +579,7 @@ struct ContentView: View {
             pageMargin: CGFloat(pageMargin),
             imageScaleMode: imageScaleMode,
             imageSlots: previewPageImageSlots,
+            allImageSlots: visibleImageSlots,
             arrangementMode: arrangementModeBinding,
             activePageIndex: activePreviewPageIndex,
             pageCount: pageCount,
@@ -602,6 +603,9 @@ struct ContentView: View {
             },
             nextPage: {
                 previewPageIndex = min(activePreviewPageIndex + 1, max(pageCount - 1, 0))
+            },
+            selectPage: { pageIndex in
+                previewPageIndex = min(max(pageIndex, 0), max(pageCount - 1, 0))
             }
         )
         .background(Color(nsColor: .windowBackgroundColor))
