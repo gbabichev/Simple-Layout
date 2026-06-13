@@ -1263,10 +1263,13 @@ struct ContentView: View {
     }
 
     private func saveProject() {
-        saveProject(afterSave: nil)
+        saveProject(afterSave: nil, afterCancel: nil)
     }
 
-    private func saveProject(afterSave: (@MainActor () -> Void)?) {
+    private func saveProject(
+        afterSave: (@MainActor () -> Void)?,
+        afterCancel: (@MainActor () -> Void)? = nil
+    ) {
         let project = currentLayoutProject
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.simpleLayoutProject]
@@ -1286,7 +1289,12 @@ struct ContentView: View {
 
         let handleResponse: (NSApplication.ModalResponse) -> Void = { response in
             isPresentingProjectSavePanel = false
-            guard response == .OK, let url = panel.url else { return }
+            guard response == .OK, let url = panel.url else {
+                Task { @MainActor in
+                    afterCancel?()
+                }
+                return
+            }
 
             do {
                 let data = try LayoutProjectDocument.data(from: project)
@@ -1301,6 +1309,9 @@ struct ContentView: View {
                     title: "Save Project Failed",
                     message: error.localizedDescription
                 )
+                Task { @MainActor in
+                    afterCancel?()
+                }
             }
         }
 
@@ -1513,13 +1524,20 @@ struct ContentView: View {
 
         return matches
     }
-    private func requestWindowClose(window: NSWindow, performClose: @escaping @MainActor () -> Void) {
+    private func requestWindowClose(
+        window: NSWindow,
+        performClose: @escaping @MainActor () -> Void,
+        cancelClose: @escaping @MainActor () -> Void
+    ) {
         guard isDocumentDirty else {
             performClose()
             return
         }
 
-        guard !isPresentingUnsavedCloseAlert else { return }
+        guard !isPresentingUnsavedCloseAlert else {
+            cancelClose()
+            return
+        }
         isPresentingUnsavedCloseAlert = true
 
         let alert = NSAlert()
@@ -1538,11 +1556,11 @@ struct ContentView: View {
 
             switch response {
             case .alertFirstButtonReturn:
-                saveProject(afterSave: performClose)
+                saveProject(afterSave: performClose, afterCancel: cancelClose)
             case .alertSecondButtonReturn:
                 performClose()
             default:
-                break
+                cancelClose()
             }
         }
     }

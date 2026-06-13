@@ -109,6 +109,10 @@ final class SimpleLayoutAppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        SimpleLayoutTerminationCoordinator.shared.applicationShouldTerminate(sender)
+    }
+
     func applicationShouldHandleReopen(
         _ sender: NSApplication,
         hasVisibleWindows flag: Bool
