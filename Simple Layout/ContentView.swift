@@ -66,7 +66,7 @@ struct ContentView: View {
     @State private var isPresentingProjectSavePanel = false
     @State private var isPresentingProjectImporter = false
     @State private var isGeneratingPreview = false
-    @State private var isInspectorPresented = true
+    @AppStorage("isInspectorPresented") private var isInspectorPresented = true
     @State private var previewPageIndex = 0
     @State private var noteEditor: ImageNoteEditorState?
 
@@ -353,7 +353,7 @@ struct ContentView: View {
                         .inspectorColumnWidth(300)
                 }
         }
-        .frame(minHeight: 640)
+        .frame(minWidth: 700, minHeight: 640)
         .toolbar {
             ToolbarItemGroup(placement: .navigation) {
                 Button {
