@@ -80,8 +80,7 @@ struct ContentView: View {
     }
 
     private var layoutNavigationSubtitle: String {
-        let imageLabel = gridDimensions.capacity == 1 ? "image" : "images"
-        return "\(gridDimensions.columns)x\(gridDimensions.rows), \(gridDimensions.capacity) \(imageLabel) per page"
+        "\(gridDimensions.columns)x\(gridDimensions.rows) • \(gridDimensions.capacity)/page • \(pageSizeDescription)"
     }
 
     private var layoutNavigationTitle: String {
