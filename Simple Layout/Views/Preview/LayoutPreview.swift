@@ -290,62 +290,18 @@ private struct PreviewGridSlot: View {
         .contentShape(Rectangle())
         .overlay(alignment: .top) {
             if image != nil && isHovered {
-                HStack {
-                    HStack(spacing: 5) {
-                        Button {
-                            editNote(destinationIndex)
-                        } label: {
-                            Image(systemName: image?.hasNote == true ? "pencil" : "note.text")
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(.white)
-                                .frame(width: 18, height: 18)
-                                .background(Color.black.opacity(0.72), in: Circle())
+                GeometryReader { proxy in
+                    if usesCompactHoverControls(size: proxy.size) {
+                        HStack {
+                            Spacer()
+                            compactHoverMenu
                         }
-                        .buttonStyle(.plain)
-                        .help(image?.hasNote == true ? "Edit note" : "Add note")
-
-                        Button {
-                            editCrop(destinationIndex)
-                        } label: {
-                            Image(systemName: "crop")
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(.white)
-                                .frame(width: 18, height: 18)
-                                .background(Color.black.opacity(0.72), in: Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .help("Adjust crop")
-                    }
-
-                    Spacer()
-
-                    HStack(spacing: 5) {
-                        Button {
-                            rotateImage(destinationIndex)
-                        } label: {
-                            Image(systemName: "rotate.right")
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(.white)
-                                .frame(width: 18, height: 18)
-                                .background(Color.black.opacity(0.72), in: Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .help("Rotate image")
-
-                        Button {
-                            removeImage(destinationIndex)
-                        } label: {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(.white)
-                                .frame(width: 18, height: 18)
-                                .background(Color.black.opacity(0.72), in: Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .help("Remove image")
+                        .padding(4)
+                    } else {
+                        expandedHoverControls
+                            .padding(5)
                     }
                 }
-                .padding(5)
             }
         }
         .overlay {
@@ -362,35 +318,104 @@ private struct PreviewGridSlot: View {
         }
         .contextMenu {
             if image != nil {
-                Button {
-                    editCrop(destinationIndex)
-                } label: {
-                    Label("Adjust Crop", systemImage: "crop")
-                }
-
-                Button {
-                    editNote(destinationIndex)
-                } label: {
-                    Label(image?.hasNote == true ? "Edit Note" : "Add Note", systemImage: "note.text")
-                }
-
-                Button {
-                    rotateImage(destinationIndex)
-                } label: {
-                    Label("Rotate Image", systemImage: "rotate.right")
-                }
-
-                Divider()
-
-                Button(role: .destructive) {
-                    removeImage(destinationIndex)
-                } label: {
-                    Label("Remove Image", systemImage: "xmark")
-                }
+                imageActionItems
             }
         }
         .onDrop(of: [.text], isTargeted: $isDropTargeted) { providers in
             handleDrop(providers)
+        }
+    }
+
+    private var expandedHoverControls: some View {
+        HStack {
+            HStack(spacing: 5) {
+                hoverIconButton(
+                    systemImage: image?.hasNote == true ? "pencil" : "note.text",
+                    help: image?.hasNote == true ? "Edit note" : "Add note"
+                ) {
+                    editNote(destinationIndex)
+                }
+
+                hoverIconButton(systemImage: "crop", help: "Adjust crop") {
+                    editCrop(destinationIndex)
+                }
+            }
+
+            Spacer()
+
+            HStack(spacing: 5) {
+                hoverIconButton(systemImage: "rotate.right", help: "Rotate image") {
+                    rotateImage(destinationIndex)
+                }
+
+                hoverIconButton(systemImage: "xmark", help: "Remove image") {
+                    removeImage(destinationIndex)
+                }
+            }
+        }
+    }
+
+    private var compactHoverMenu: some View {
+        Menu {
+            imageActionItems
+        } label: {
+            hoverIcon(systemImage: "ellipsis")
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help("Image actions")
+    }
+
+    private func hoverIconButton(
+        systemImage: String,
+        help: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            hoverIcon(systemImage: systemImage)
+        }
+        .buttonStyle(.plain)
+        .help(help)
+    }
+
+    private func hoverIcon(systemImage: String) -> some View {
+        Image(systemName: systemImage)
+            .font(.system(size: 9, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: 18, height: 18)
+            .background(Color.black.opacity(0.72), in: Circle())
+    }
+
+    private func usesCompactHoverControls(size: CGSize) -> Bool {
+        size.width < 128 || size.height < 64
+    }
+
+    @ViewBuilder
+    private var imageActionItems: some View {
+        Button {
+            editCrop(destinationIndex)
+        } label: {
+            Label("Adjust Crop", systemImage: "crop")
+        }
+
+        Button {
+            editNote(destinationIndex)
+        } label: {
+            Label(image?.hasNote == true ? "Edit Note" : "Add Note", systemImage: "note.text")
+        }
+
+        Button {
+            rotateImage(destinationIndex)
+        } label: {
+            Label("Rotate Image", systemImage: "rotate.right")
+        }
+
+        Divider()
+
+        Button(role: .destructive) {
+            removeImage(destinationIndex)
+        } label: {
+            Label("Remove Image", systemImage: "xmark")
         }
     }
 
