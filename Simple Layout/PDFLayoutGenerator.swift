@@ -31,6 +31,7 @@ nonisolated struct PDFExportSettings: Sendable {
     let imageTilePadding: CGFloat = 6
     let imageNoteHorizontalPadding: CGFloat = 8
     let imageNoteVerticalPadding: CGFloat = 6
+    let imageNoteGap: CGFloat = 6
 
     var capacity: Int {
         columns * rows
@@ -142,43 +143,51 @@ nonisolated enum PDFLayoutGenerator {
         NSGraphicsContext.current = graphicsContext
         defer { NSGraphicsContext.restoreGraphicsState() }
 
-        let contentWidth = pageRect.width - settings.margin * 2
-        let gridTop = pageRect.maxY - settings.margin
+        let pageMargin = max(settings.margin, 0)
+        let contentWidth = pageRect.width - pageMargin * 2
+        var gridTop = pageRect.maxY - pageMargin
 
         if settings.header.hasText {
+            let headerHorizontalInset = min(max(pageMargin, 8), pageRect.width / 2)
+            let headerContentWidth = max(pageRect.width - headerHorizontalInset * 2, 1)
             let attributes = headerAttributes(for: settings.header)
             let measuredHeight = measuredHeaderHeight(
                 for: settings.header.trimmedText,
-                width: contentWidth,
+                width: headerContentWidth,
                 minimumHeight: 0,
                 attributes: attributes
             )
-            let topInset = min(max(settings.margin * 0.25, 8), 18)
+            let topInset = min(max(pageMargin * 0.25, 8), 18)
             let headerRuleGap: CGFloat = 4
-            let preferredY = gridTop + headerRuleGap
-            let safeTopY = pageRect.maxY - topInset - measuredHeight
-            let headerY = max(min(preferredY, safeTopY), settings.margin)
+            let ruleToGridGap: CGFloat = settings.header.showsRule ? 2 : 0
+            let requiredTopBand = topInset
+                + measuredHeight
+                + headerRuleGap
+                + ruleToGridGap
+            gridTop = min(gridTop, pageRect.maxY - requiredTopBand)
+
+            let headerY = pageRect.maxY - topInset - measuredHeight
             let headerRect = CGRect(
-                x: settings.margin,
+                x: headerHorizontalInset,
                 y: headerY,
-                width: contentWidth,
+                width: headerContentWidth,
                 height: measuredHeight
             )
             drawHeader(settings.header.trimmedText, in: headerRect, attributes: attributes)
             if settings.header.showsRule {
                 drawHeaderRule(
-                    at: min(gridTop + 1, pageRect.maxY - 1),
+                    at: headerY - headerRuleGap,
                     pageRect: pageRect,
-                    margin: settings.margin
+                    margin: headerHorizontalInset
                 )
             }
         }
 
         let gridRect = CGRect(
-            x: settings.margin,
-            y: settings.margin,
+            x: pageMargin,
+            y: pageMargin,
             width: contentWidth,
-            height: gridTop - settings.margin
+            height: gridTop - pageMargin
         )
 
         guard gridRect.width > 0, gridRect.height > 0 else {
@@ -207,7 +216,7 @@ nonisolated enum PDFLayoutGenerator {
                 height: cellHeight
             )
 
-            let imageRect = cellRect.insetBy(dx: settings.imageTilePadding, dy: settings.imageTilePadding)
+            let imageRect = imageRect(for: imageSlot, in: cellRect, settings: settings)
             try drawImage(
                 imageSlot,
                 in: imageRect,
@@ -349,30 +358,85 @@ nonisolated enum PDFLayoutGenerator {
         in cellRect: CGRect,
         settings: PDFExportSettings
     ) {
+        let attributes = noteAttributes(for: settings.note)
+        let noteLayout = imageNoteLayout(for: note, in: cellRect, settings: settings, attributes: attributes)
+
+        let drawRect = CGRect(
+            x: noteLayout.noteRect.minX + settings.imageNoteHorizontalPadding,
+            y: noteLayout.noteRect.maxY - settings.imageNoteVerticalPadding - noteLayout.textHeight,
+            width: noteLayout.textWidth,
+            height: noteLayout.textHeight
+        )
+        let attributedNote = NSAttributedString(string: note, attributes: attributes)
+        attributedNote.draw(with: drawRect, options: [.usesLineFragmentOrigin, .usesFontLeading])
+    }
+
+    private static func imageRect(
+        for imageSlot: PDFImageSlot,
+        in cellRect: CGRect,
+        settings: PDFExportSettings
+    ) -> CGRect {
+        let tileRect = cellRect.insetBy(dx: settings.imageTilePadding, dy: settings.imageTilePadding)
+        guard imageSlot.hasNote else { return tileRect }
+
+        let noteLayout = imageNoteLayout(for: imageSlot.trimmedNote, in: cellRect, settings: settings)
+        let imageMaxY = noteLayout.noteRect.minY - settings.imageNoteGap
+        return CGRect(
+            x: tileRect.minX,
+            y: tileRect.minY,
+            width: tileRect.width,
+            height: max(imageMaxY - tileRect.minY, 1)
+        )
+    }
+
+    private static func imageNoteLayout(
+        for note: String,
+        in cellRect: CGRect,
+        settings: PDFExportSettings,
+        attributes: [NSAttributedString.Key: Any]? = nil
+    ) -> PDFImageNoteLayout {
+        let attributes = attributes ?? noteAttributes(for: settings.note)
+        let tileRect = cellRect.insetBy(dx: settings.imageTilePadding, dy: settings.imageTilePadding)
+        let textWidth = max(tileRect.width - settings.imageNoteHorizontalPadding * 2, 1)
+        let attributedNote = NSAttributedString(string: note, attributes: attributes)
+        let textBounds = attributedNote.boundingRect(
+            with: CGSize(width: textWidth, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading]
+        )
+        let maximumNoteBlockHeight = max(tileRect.height * 0.35, 1)
+        let maximumTextHeight = max(
+            maximumNoteBlockHeight - settings.imageNoteVerticalPadding * 2,
+            1
+        )
+        let textHeight = min(ceil(textBounds.height) + 2, maximumTextHeight)
+        let noteHeight = min(
+            textHeight + settings.imageNoteVerticalPadding * 2,
+            maximumNoteBlockHeight
+        )
+        let noteRect = CGRect(
+            x: tileRect.minX,
+            y: tileRect.maxY - noteHeight,
+            width: tileRect.width,
+            height: noteHeight
+        )
+
+        return PDFImageNoteLayout(
+            noteRect: noteRect,
+            textWidth: textWidth,
+            textHeight: textHeight
+        )
+    }
+
+    private static func noteAttributes(for note: NoteSettings) -> [NSAttributedString.Key: Any] {
         let paragraphStyle = NSMutableParagraphStyle()
-        paragraphStyle.alignment = settings.note.alignment.nsTextAlignment
+        paragraphStyle.alignment = note.alignment.nsTextAlignment
         paragraphStyle.lineBreakMode = .byWordWrapping
 
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: font(for: settings.note),
+        return [
+            .font: font(for: note),
             .foregroundColor: NSColor.black,
             .paragraphStyle: paragraphStyle
         ]
-        let attributedNote = NSAttributedString(string: note, attributes: attributes)
-        let maxTextWidth = max(cellRect.width - settings.imageNoteHorizontalPadding * 2, 1)
-        let textBounds = attributedNote.boundingRect(
-            with: CGSize(width: maxTextWidth, height: .greatestFiniteMagnitude),
-            options: [.usesLineFragmentOrigin, .usesFontLeading]
-        )
-        let textHeight = min(ceil(textBounds.height) + 2, max(cellRect.height * 0.35, 1))
-
-        let drawRect = CGRect(
-            x: cellRect.minX + settings.imageNoteHorizontalPadding,
-            y: cellRect.maxY - textHeight - settings.imageNoteVerticalPadding,
-            width: maxTextWidth,
-            height: textHeight
-        )
-        attributedNote.draw(with: drawRect, options: [.usesLineFragmentOrigin, .usesFontLeading])
     }
 
     private static func drawImage(
@@ -600,6 +664,12 @@ enum PDFLayoutError: LocalizedError {
             "The image \"\(filename)\" could not be loaded."
         }
     }
+}
+
+private struct PDFImageNoteLayout {
+    let noteRect: CGRect
+    let textWidth: CGFloat
+    let textHeight: CGFloat
 }
 
 private extension Array {

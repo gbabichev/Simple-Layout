@@ -133,6 +133,7 @@ struct LayoutPreview: View {
     private func previewLayout(in size: CGSize) -> PreviewPageLayout {
         let margin = max(pageMargin * previewScale, 0)
         let contentWidth = max(size.width - margin * 2, 1)
+        var gridTop = margin
         var headerRect: CGRect?
         var headerRuleY: CGFloat?
 
@@ -140,24 +141,32 @@ struct LayoutPreview: View {
             let headerHeight = estimatedHeaderHeight()
             let topInset = min(max(margin * 0.25, 8 * previewScale), 18 * previewScale)
             let headerRuleGap = max(4 * previewScale, 2)
-            let headerY = max(margin - headerHeight - headerRuleGap, topInset)
+            let ruleToGridGap = header.showsRule ? max(2 * previewScale, 0.5) : 0
+            let requiredTopBand = topInset
+                + headerHeight
+                + headerRuleGap
+                + ruleToGridGap
+            gridTop = max(gridTop, requiredTopBand)
+
+            let headerHorizontalInset = min(max(margin, 8 * previewScale), size.width / 2)
+            let headerWidth = max(size.width - headerHorizontalInset * 2, 1)
             let rect = CGRect(
-                x: margin,
-                y: headerY,
-                width: contentWidth,
+                x: headerHorizontalInset,
+                y: topInset,
+                width: headerWidth,
                 height: headerHeight
             )
             headerRect = rect
             if header.showsRule {
-                headerRuleY = margin - max(previewScale, 0.5)
+                headerRuleY = rect.maxY + headerRuleGap
             }
         }
 
         let gridRect = CGRect(
             x: margin,
-            y: margin,
+            y: gridTop,
             width: contentWidth,
-            height: max(size.height - margin * 2, 1)
+            height: max(size.height - gridTop - margin, 1)
         )
         let columns = max(dimensions.columns, 1)
         let rows = max(dimensions.rows, 1)
@@ -372,49 +381,56 @@ private struct PreviewImageCell: View {
 
             if let loadedImage = loadImage() {
                 GeometryReader { proxy in
-                    let availableSize = CGSize(
-                        width: max(proxy.size.width - 6, 1),
-                        height: max(proxy.size.height - 6, 1)
-                    )
-                    let drawSize = previewDrawSize(
-                        for: loadedImage.size,
-                        in: availableSize,
-                        rotationDegrees: image.normalizedRotationDegrees
-                    )
+                    VStack(spacing: image.hasNote ? noteImageGap : 0) {
+                        if image.hasNote {
+                            Text(image.trimmedNote)
+                                .font(.system(
+                                    size: noteFontSize,
+                                    weight: note.fontWeight.swiftUIFontWeight,
+                                    design: note.fontFamily.swiftUIFontDesign
+                                ))
+                                .foregroundStyle(.black)
+                                .lineLimit(3)
+                                .multilineTextAlignment(note.alignment.swiftUITextAlignment)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(
+                                    maxWidth: .infinity,
+                                    alignment: note.alignment.swiftUIFrameAlignment
+                                )
+                                .padding(.horizontal, 4)
+                                .padding(.vertical, 3)
+                                .layoutPriority(1)
+                        }
 
-                    Image(nsImage: loadedImage)
-                        .resizable()
-                        .frame(width: drawSize.width, height: drawSize.height)
-                        .rotationEffect(.degrees(Double(image.normalizedRotationDegrees)))
-                        .frame(
-                            width: availableSize.width,
-                            height: availableSize.height
-                        )
-                        .clipped()
-                        .padding(3)
+                        GeometryReader { imageProxy in
+                            let availableSize = CGSize(
+                                width: max(imageProxy.size.width, 1),
+                                height: max(imageProxy.size.height, 1)
+                            )
+                            let drawSize = previewDrawSize(
+                                for: loadedImage.size,
+                                in: availableSize,
+                                rotationDegrees: image.normalizedRotationDegrees
+                            )
+
+                            Image(nsImage: loadedImage)
+                                .resizable()
+                                .frame(width: drawSize.width, height: drawSize.height)
+                                .rotationEffect(.degrees(Double(image.normalizedRotationDegrees)))
+                                .frame(
+                                    width: availableSize.width,
+                                    height: availableSize.height
+                                )
+                                .clipped()
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    .padding(3)
+                    .frame(width: proxy.size.width, height: proxy.size.height)
                 }
             } else {
                 Image(systemName: "photo")
                     .foregroundStyle(.secondary)
-            }
-
-            if image.hasNote {
-                VStack(spacing: 0) {
-                    Text(image.trimmedNote)
-                        .font(.system(
-                            size: noteFontSize,
-                            weight: note.fontWeight.swiftUIFontWeight,
-                            design: note.fontFamily.swiftUIFontDesign
-                        ))
-                        .foregroundStyle(.black)
-                        .lineLimit(3)
-                        .multilineTextAlignment(note.alignment.swiftUITextAlignment)
-                        .padding(.horizontal, 4)
-                        .padding(.vertical, 3)
-
-                    Spacer(minLength: 0)
-                }
-                .allowsHitTesting(false)
             }
         }
         .overlay {
@@ -426,6 +442,10 @@ private struct PreviewImageCell: View {
 
     private func loadImage() -> NSImage? {
         return NSImage(contentsOf: image.url)
+    }
+
+    private var noteImageGap: CGFloat {
+        max(noteFontSize * 0.4, 2)
     }
 
     private func previewDrawSize(
