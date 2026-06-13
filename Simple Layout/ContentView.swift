@@ -360,6 +360,17 @@ struct ContentView: View {
                 removeLibraryImage: removeLibraryImage
             )
             .navigationSplitViewColumnWidth(min: 300, ideal: 280)
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        addImages()
+                    } label: {
+                        Label("Add Images", systemImage: "photo.badge.plus")
+                    }
+                    .labelStyle(.iconOnly)
+                    .help("Add image files (Command-I)")
+                }
+            }
         } detail: {
             settingsView
                 .navigationTitle(layoutNavigationTitle)
@@ -392,15 +403,6 @@ struct ContentView: View {
             }
 
             ToolbarItemGroup {
-                Button {
-                    addImages()
-                } label: {
-                    Label("Add File", systemImage: "plus")
-                }
-                .labelStyle(.iconOnly)
-                .keyboardShortcut("i", modifiers: [.command])
-                .help("Add image files (Command-I)")
-
 //                Button {
 //                    clearImages()
 //                } label: {
