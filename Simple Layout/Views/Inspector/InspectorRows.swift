@@ -32,7 +32,17 @@ struct ToolSection<Content: View>: View {
 
             content
         }
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color(nsColor: .controlBackgroundColor).opacity(0.7))
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.08))
+        }
+        .shadow(color: Color.black.opacity(0.05), radius: 8, y: 2)
     }
 }
 
