@@ -143,28 +143,35 @@ nonisolated enum PDFLayoutGenerator {
         defer { NSGraphicsContext.restoreGraphicsState() }
 
         let contentWidth = pageRect.width - settings.margin * 2
-        let topLimit = pageRect.maxY - settings.margin
-        var gridTop = topLimit
+        let gridTop = pageRect.maxY - settings.margin
 
         if settings.header.hasText {
             let attributes = headerAttributes(for: settings.header)
-            let headerHeight = measuredHeaderHeight(
+            let measuredHeight = measuredHeaderHeight(
                 for: settings.header.trimmedText,
                 width: contentWidth,
-                minimumHeight: settings.minimumHeaderHeight,
+                minimumHeight: 0,
                 attributes: attributes
             )
+            let topInset = min(max(settings.margin * 0.25, 8), 18)
+            let headerRuleGap: CGFloat = 4
+            let preferredY = gridTop + headerRuleGap
+            let safeTopY = pageRect.maxY - topInset - measuredHeight
+            let headerY = max(min(preferredY, safeTopY), settings.margin)
             let headerRect = CGRect(
                 x: settings.margin,
-                y: topLimit - headerHeight,
+                y: headerY,
                 width: contentWidth,
-                height: headerHeight
+                height: measuredHeight
             )
             drawHeader(settings.header.trimmedText, in: headerRect, attributes: attributes)
             if settings.header.showsRule {
-                drawHeaderRule(under: headerRect, pageRect: pageRect, margin: settings.margin)
+                drawHeaderRule(
+                    at: min(gridTop + 1, pageRect.maxY - 1),
+                    pageRect: pageRect,
+                    margin: settings.margin
+                )
             }
-            gridTop = headerRect.minY - settings.headerSpacing
         }
 
         let gridRect = CGRect(
@@ -279,7 +286,7 @@ nonisolated enum PDFLayoutGenerator {
             options: [.usesLineFragmentOrigin, .usesFontLeading]
         )
 
-        return max(minimumHeight, ceil(textBounds.height) + 10)
+        return max(minimumHeight, ceil(textBounds.height) + 4)
     }
 
     private static func drawHeader(
@@ -302,12 +309,12 @@ nonisolated enum PDFLayoutGenerator {
         attributedHeader.draw(with: drawRect, options: [.usesLineFragmentOrigin, .usesFontLeading])
     }
 
-    private static func drawHeaderRule(under rect: CGRect, pageRect: CGRect, margin: CGFloat) {
+    private static func drawHeaderRule(at y: CGFloat, pageRect: CGRect, margin: CGFloat) {
         NSColor.black.setStroke()
         let rule = NSBezierPath()
         rule.lineWidth = 0.5
-        rule.move(to: CGPoint(x: margin, y: rect.minY - 8))
-        rule.line(to: CGPoint(x: pageRect.maxX - margin, y: rect.minY - 8))
+        rule.move(to: CGPoint(x: margin, y: y))
+        rule.line(to: CGPoint(x: pageRect.maxX - margin, y: y))
         rule.stroke()
     }
 

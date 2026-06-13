@@ -128,29 +128,31 @@ struct LayoutPreview: View {
     private func previewLayout(in size: CGSize) -> PreviewPageLayout {
         let margin = max(pageMargin * previewScale, 0)
         let contentWidth = max(size.width - margin * 2, 1)
-        var gridMinY = margin
         var headerRect: CGRect?
         var headerRuleY: CGFloat?
 
         if header.hasText {
             let headerHeight = estimatedHeaderHeight()
-            headerRect = CGRect(
+            let topInset = min(max(margin * 0.25, 8 * previewScale), 18 * previewScale)
+            let headerRuleGap = max(4 * previewScale, 2)
+            let headerY = max(margin - headerHeight - headerRuleGap, topInset)
+            let rect = CGRect(
                 x: margin,
-                y: margin,
+                y: headerY,
                 width: contentWidth,
                 height: headerHeight
             )
+            headerRect = rect
             if header.showsRule {
-                headerRuleY = margin + headerHeight + max(8 * previewScale, 4)
+                headerRuleY = margin - max(previewScale, 0.5)
             }
-            gridMinY = margin + headerHeight + max(16 * previewScale, 6)
         }
 
         let gridRect = CGRect(
             x: margin,
-            y: gridMinY,
+            y: margin,
             width: contentWidth,
-            height: max(size.height - gridMinY - margin, 1)
+            height: max(size.height - margin * 2, 1)
         )
         let columns = max(dimensions.columns, 1)
         let rows = max(dimensions.rows, 1)
@@ -174,7 +176,7 @@ struct LayoutPreview: View {
         let explicitLines = header.trimmedText.components(separatedBy: .newlines).count
         let lineCount = min(max(explicitLines, 1), 4)
         let textHeight = headerPreviewFontSize * CGFloat(lineCount) * 1.25
-        return max(40 * previewScale, ceil(textHeight) + 10 * previewScale)
+        return max(ceil(textHeight) + 4 * previewScale, 1)
     }
 
     private func cellRect(at index: Int, in layout: PreviewPageLayout) -> CGRect {
