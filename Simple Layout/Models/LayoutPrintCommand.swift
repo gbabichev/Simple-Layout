@@ -37,6 +37,15 @@ struct LayoutPageCommand {
     let deleteAllPages: () -> Void
 }
 
+struct LayoutUndoCommand {
+    let canUndo: Bool
+    let canRedo: Bool
+    let undoTitle: String
+    let redoTitle: String
+    let undo: () -> Void
+    let redo: () -> Void
+}
+
 private struct LayoutPrintCommandKey: FocusedValueKey {
     typealias Value = LayoutPrintCommand
 }
@@ -47,6 +56,10 @@ private struct LayoutFileCommandKey: FocusedValueKey {
 
 private struct LayoutPageCommandKey: FocusedValueKey {
     typealias Value = LayoutPageCommand
+}
+
+private struct LayoutUndoCommandKey: FocusedValueKey {
+    typealias Value = LayoutUndoCommand
 }
 
 extension FocusedValues {
@@ -63,5 +76,10 @@ extension FocusedValues {
     var layoutPageCommand: LayoutPageCommand? {
         get { self[LayoutPageCommandKey.self] }
         set { self[LayoutPageCommandKey.self] = newValue }
+    }
+
+    var layoutUndoCommand: LayoutUndoCommand? {
+        get { self[LayoutUndoCommandKey.self] }
+        set { self[LayoutUndoCommandKey.self] = newValue }
     }
 }

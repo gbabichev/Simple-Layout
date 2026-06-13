@@ -48,11 +48,11 @@ struct Simple_LayoutApp: App {
 }
 
 private struct SimpleLayoutCommands: Commands {
-    @Environment(\.undoManager) private var undoManager
     @Environment(\.openWindow) private var openWindow
     @FocusedValue(\.layoutFileCommand) private var layoutFileCommand
     @FocusedValue(\.layoutPageCommand) private var layoutPageCommand
     @FocusedValue(\.layoutPrintCommand) private var layoutPrintCommand
+    @FocusedValue(\.layoutUndoCommand) private var layoutUndoCommand
 
     @ObservedObject var aboutController: AboutOverlayController
     @ObservedObject var updateCenter: AppUpdateCenter
@@ -171,20 +171,20 @@ private struct SimpleLayoutCommands: Commands {
 
         CommandGroup(replacing: .undoRedo) {
             Button {
-                undoManager?.undo()
+                layoutUndoCommand?.undo()
             } label: {
-                Label(undoManager?.undoMenuItemTitle ?? "Undo", systemImage: "arrow.uturn.backward")
+                Label(layoutUndoCommand?.undoTitle ?? "Undo", systemImage: "arrow.uturn.backward")
             }
             .keyboardShortcut("z", modifiers: [.command])
-            .disabled(!(undoManager?.canUndo ?? false))
+            .disabled(!(layoutUndoCommand?.canUndo ?? false))
 
             Button {
-                undoManager?.redo()
+                layoutUndoCommand?.redo()
             } label: {
-                Label(undoManager?.redoMenuItemTitle ?? "Redo", systemImage: "arrow.uturn.forward")
+                Label(layoutUndoCommand?.redoTitle ?? "Redo", systemImage: "arrow.uturn.forward")
             }
             .keyboardShortcut("z", modifiers: [.command, .shift])
-            .disabled(!(undoManager?.canRedo ?? false))
+            .disabled(!(layoutUndoCommand?.canRedo ?? false))
         }
 
         CommandGroup(replacing: .appInfo) {

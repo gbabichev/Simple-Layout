@@ -10,13 +10,13 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ContentView: View {
-    @Environment(\.undoManager) private var undoManager
     @EnvironmentObject private var aboutController: AboutOverlayController
     @EnvironmentObject private var updateCenter: AppUpdateCenter
     @EnvironmentObject private var projectOpenCoordinator: ProjectOpenCoordinator
     @StateObject private var quickLookPreviewer = QuickLookPreviewer()
     @StateObject private var pdfPrintController = PDFPrintController()
-    @State private var historyTarget = LayoutHistoryTarget()
+    @State private var undoHistory: [LayoutHistoryEntry] = []
+    @State private var redoHistory: [LayoutHistoryEntry] = []
     @State private var savedProjectFingerprint: Data?
     @State private var isPresentingUnsavedCloseAlert = false
     @State private var hostWindow: NSWindow?
@@ -293,6 +293,17 @@ struct ContentView: View {
         )
     }
 
+    private var layoutUndoCommand: LayoutUndoCommand {
+        LayoutUndoCommand(
+            canUndo: !undoHistory.isEmpty,
+            canRedo: !redoHistory.isEmpty,
+            undoTitle: undoHistory.last.map { "Undo \($0.actionName)" } ?? "Undo",
+            redoTitle: redoHistory.last.map { "Redo \($0.actionName)" } ?? "Redo",
+            undo: undoLayoutChange,
+            redo: redoLayoutChange
+        )
+    }
+
     private var canGeneratePDF: Bool {
         placedImageCount > 0
             && !isExporting
@@ -510,7 +521,6 @@ struct ContentView: View {
             openPendingProjectURLIfNeeded()
         }
         .onAppear {
-            configureUndoManager()
             UserDefaults.standard.removeObject(forKey: "headerText")
             markCurrentProjectSavedIfNeeded()
             openPendingProjectURLIfNeeded()
@@ -521,6 +531,7 @@ struct ContentView: View {
         .onReceive(projectOpenCoordinator.$pendingRequestID) { _ in
             openPendingProjectURLIfNeeded()
         }
+        .focusedSceneValue(\.layoutUndoCommand, layoutUndoCommand)
         .focusedSceneValue(
             \.layoutPrintCommand,
             LayoutPrintCommand(
@@ -1596,32 +1607,42 @@ struct ContentView: View {
         previewPageIndex = 0
     }
 
-    private func configureUndoManager() {
-        undoManager?.levelsOfUndo = LayoutHistorySnapshot.maximumUndoSnapshots
-    }
-
     private func performUndoableLayoutChange(_ actionName: String, _ change: () -> Void) {
         let previousSnapshot = currentHistorySnapshot
         change()
 
         guard currentHistorySnapshot != previousSnapshot else { return }
 
-        registerLayoutUndo(to: previousSnapshot, actionName: actionName)
+        pushUndoHistory(LayoutHistoryEntry(actionName: actionName, snapshot: previousSnapshot))
+        redoHistory.removeAll()
     }
 
-    private func registerLayoutUndo(to snapshot: LayoutHistorySnapshot, actionName: String) {
-        guard let undoManager else { return }
+    private func undoLayoutChange() {
+        guard let entry = undoHistory.popLast() else { return }
 
-        undoManager.registerUndo(withTarget: historyTarget) { _ in
-            restoreHistorySnapshot(snapshot, actionName: actionName)
+        pushRedoHistory(LayoutHistoryEntry(actionName: entry.actionName, snapshot: currentHistorySnapshot))
+        applyHistorySnapshot(entry.snapshot)
+    }
+
+    private func redoLayoutChange() {
+        guard let entry = redoHistory.popLast() else { return }
+
+        pushUndoHistory(LayoutHistoryEntry(actionName: entry.actionName, snapshot: currentHistorySnapshot))
+        applyHistorySnapshot(entry.snapshot)
+    }
+
+    private func pushUndoHistory(_ entry: LayoutHistoryEntry) {
+        undoHistory.append(entry)
+        if undoHistory.count > LayoutHistorySnapshot.maximumUndoSnapshots {
+            undoHistory.removeFirst(undoHistory.count - LayoutHistorySnapshot.maximumUndoSnapshots)
         }
-        undoManager.setActionName(actionName)
     }
 
-    private func restoreHistorySnapshot(_ snapshot: LayoutHistorySnapshot, actionName: String) {
-        let redoSnapshot = currentHistorySnapshot
-        applyHistorySnapshot(snapshot)
-        registerLayoutUndo(to: redoSnapshot, actionName: actionName)
+    private func pushRedoHistory(_ entry: LayoutHistoryEntry) {
+        redoHistory.append(entry)
+        if redoHistory.count > LayoutHistorySnapshot.maximumUndoSnapshots {
+            redoHistory.removeFirst(redoHistory.count - LayoutHistorySnapshot.maximumUndoSnapshots)
+        }
     }
 
     private func applyHistorySnapshot(_ snapshot: LayoutHistorySnapshot) {
@@ -1634,7 +1655,8 @@ struct ContentView: View {
     }
 
     private func clearLayoutHistory() {
-        undoManager?.removeAllActions(withTarget: historyTarget)
+        undoHistory.removeAll()
+        redoHistory.removeAll()
     }
 
     private func previewPDF() {
@@ -2126,7 +2148,10 @@ private struct LayoutHistorySnapshot: Equatable {
     let previewPageIndex: Int
 }
 
-private final class LayoutHistoryTarget {}
+private struct LayoutHistoryEntry: Equatable {
+    let actionName: String
+    let snapshot: LayoutHistorySnapshot
+}
 
 #Preview {
     ContentView()
