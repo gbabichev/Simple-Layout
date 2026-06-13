@@ -250,9 +250,31 @@ nonisolated struct NoteSettings: Equatable, Sendable {
     let fontWeight: HeaderFontWeight
     let fontSize: Double
     let alignment: HeaderAlignment
+    let placement: NotePlacement
 
     var clampedFontSize: CGFloat {
         CGFloat(min(max(fontSize, 6), 36))
+    }
+}
+
+nonisolated enum NotePlacement: String, CaseIterable, Identifiable, Codable, Sendable {
+    case top
+    case bottom
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .top: "Top"
+        case .bottom: "Bottom"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .top: "arrow.up.to.line"
+        case .bottom: "arrow.down.to.line"
+        }
     }
 }
 

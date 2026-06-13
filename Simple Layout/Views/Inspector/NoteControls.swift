@@ -12,6 +12,7 @@ struct NoteControls: View {
     @Binding var noteFontWeight: HeaderFontWeight
     @Binding var noteFontSize: Double
     @Binding var noteAlignment: HeaderAlignment
+    @Binding var notePlacement: NotePlacement
     @Binding var noteTemplatePreset: NoteTemplatePreset
     @Binding var customNoteTemplatePattern: String
 
@@ -93,6 +94,17 @@ struct NoteControls: View {
             }
 
             InspectorGroup("Placement") {
+                SettingsRow("Position", subtitle: notePlacement.label) {
+                    Picker("Position", selection: $notePlacement) {
+                        ForEach(NotePlacement.allCases) { placement in
+                            Label(placement.label, systemImage: placement.systemImage)
+                                .tag(placement)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
+
                 SettingsRow("Alignment", subtitle: noteAlignment.label) {
                     Picker("Alignment", selection: $noteAlignment) {
                         ForEach(HeaderAlignment.allCases) { alignment in

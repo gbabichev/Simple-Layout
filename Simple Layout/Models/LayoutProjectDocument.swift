@@ -60,7 +60,7 @@ nonisolated struct LayoutProjectDocument: FileDocument {
 }
 
 nonisolated struct LayoutProject: Codable {
-    static let currentSchemaVersion = 3
+    static let currentSchemaVersion = 4
 
     var schemaVersion: Int
     var arrangementMode: ImageArrangementMode
@@ -87,6 +87,7 @@ nonisolated struct LayoutProject: Codable {
     var noteFontWeight: HeaderFontWeight
     var noteFontSize: Double
     var noteAlignment: HeaderAlignment
+    var notePlacement: NotePlacement
     var imageLibrary: [LayoutProjectImageSlot]
     var imageSlots: [LayoutProjectImageSlot?]
 
@@ -116,6 +117,7 @@ nonisolated struct LayoutProject: Codable {
         case noteFontWeight
         case noteFontSize
         case noteAlignment
+        case notePlacement
         case imageLibrary
         case imageSlots
     }
@@ -146,6 +148,7 @@ nonisolated struct LayoutProject: Codable {
         noteFontWeight: HeaderFontWeight,
         noteFontSize: Double,
         noteAlignment: HeaderAlignment,
+        notePlacement: NotePlacement,
         imageLibrary: [LayoutProjectImageSlot],
         imageSlots: [LayoutProjectImageSlot?]
     ) {
@@ -174,6 +177,7 @@ nonisolated struct LayoutProject: Codable {
         self.noteFontWeight = noteFontWeight
         self.noteFontSize = noteFontSize
         self.noteAlignment = noteAlignment
+        self.notePlacement = notePlacement
         self.imageLibrary = imageLibrary
         self.imageSlots = imageSlots
     }
@@ -206,6 +210,7 @@ nonisolated struct LayoutProject: Codable {
         noteFontWeight = try container.decodeIfPresent(HeaderFontWeight.self, forKey: .noteFontWeight) ?? .semibold
         noteFontSize = try container.decodeIfPresent(Double.self, forKey: .noteFontSize) ?? LayoutDefaults.noteFontSize
         noteAlignment = try container.decodeIfPresent(HeaderAlignment.self, forKey: .noteAlignment) ?? .center
+        notePlacement = try container.decodeIfPresent(NotePlacement.self, forKey: .notePlacement) ?? .top
         imageSlots = try container.decodeIfPresent([LayoutProjectImageSlot?].self, forKey: .imageSlots) ?? []
         imageLibrary = try container.decodeIfPresent([LayoutProjectImageSlot].self, forKey: .imageLibrary)
             ?? Self.libraryImageSlots(from: imageSlots)
@@ -239,6 +244,7 @@ nonisolated struct LayoutProject: Codable {
         try container.encode(noteFontWeight, forKey: .noteFontWeight)
         try container.encode(noteFontSize, forKey: .noteFontSize)
         try container.encode(noteAlignment, forKey: .noteAlignment)
+        try container.encode(notePlacement, forKey: .notePlacement)
         try container.encode(imageLibrary, forKey: .imageLibrary)
         try container.encode(imageSlots, forKey: .imageSlots)
     }

@@ -31,6 +31,7 @@ struct InspectorColumn: View {
     @Binding var noteFontWeight: HeaderFontWeight
     @Binding var noteFontSize: Double
     @Binding var noteAlignment: HeaderAlignment
+    @Binding var notePlacement: NotePlacement
     @Binding var noteTemplatePreset: NoteTemplatePreset
     @Binding var customNoteTemplatePattern: String
 
@@ -119,6 +120,7 @@ struct InspectorColumn: View {
                     noteFontWeight: $noteFontWeight,
                     noteFontSize: $noteFontSize,
                     noteAlignment: $noteAlignment,
+                    notePlacement: $notePlacement,
                     noteTemplatePreset: $noteTemplatePreset,
                     customNoteTemplatePattern: $customNoteTemplatePattern,
                     canApplyTemplate: canApplyNoteTemplate,

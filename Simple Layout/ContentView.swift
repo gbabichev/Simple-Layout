@@ -53,6 +53,7 @@ struct ContentView: View {
     @AppStorage("noteFontWeight") private var noteFontWeight: HeaderFontWeight = .semibold
     @AppStorage("noteFontSize") private var noteFontSize = LayoutDefaults.noteFontSize
     @AppStorage("noteAlignment") private var noteAlignment: HeaderAlignment = .center
+    @AppStorage("notePlacement") private var notePlacement: NotePlacement = .top
     @AppStorage("noteTemplatePreset") private var noteTemplatePreset: NoteTemplatePreset = .step
     @AppStorage("customNoteTemplatePattern") private var customNoteTemplatePattern = "Step {n}"
     @State private var alert: AppAlert?
@@ -108,7 +109,8 @@ struct ContentView: View {
             fontFamily: noteFontFamily,
             fontWeight: noteFontWeight,
             fontSize: noteFontSize,
-            alignment: noteAlignment
+            alignment: noteAlignment,
+            placement: notePlacement
         )
     }
 
@@ -262,6 +264,7 @@ struct ContentView: View {
             noteFontWeight: noteFontWeight,
             noteFontSize: noteFontSize,
             noteAlignment: noteAlignment,
+            notePlacement: notePlacement,
             imageLibrary: imageLibraryForDisplay.map { image in
                 LayoutProjectImageSlot(
                     url: image.url,
@@ -638,6 +641,7 @@ struct ContentView: View {
             noteFontWeight: $noteFontWeight,
             noteFontSize: $noteFontSize,
             noteAlignment: $noteAlignment,
+            notePlacement: $notePlacement,
             noteTemplatePreset: $noteTemplatePreset,
             customNoteTemplatePattern: $customNoteTemplatePattern,
             canApplyNoteTemplate: placedImageCount > 0,
@@ -1651,6 +1655,7 @@ struct ContentView: View {
         noteFontWeight = project.noteFontWeight
         noteFontSize = project.noteFontSize
         noteAlignment = project.noteAlignment
+        notePlacement = project.notePlacement
         imageLibrary = project.imageLibrary.map { slot in
             slot.imageFile()
         }

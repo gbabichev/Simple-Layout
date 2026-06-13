@@ -380,13 +380,24 @@ nonisolated enum PDFLayoutGenerator {
         guard imageSlot.hasNote else { return tileRect }
 
         let noteLayout = imageNoteLayout(for: imageSlot.trimmedNote, in: cellRect, settings: settings)
-        let imageMaxY = noteLayout.noteRect.minY - settings.imageNoteGap
-        return CGRect(
-            x: tileRect.minX,
-            y: tileRect.minY,
-            width: tileRect.width,
-            height: max(imageMaxY - tileRect.minY, 1)
-        )
+        switch settings.note.placement {
+        case .top:
+            let imageMaxY = noteLayout.noteRect.minY - settings.imageNoteGap
+            return CGRect(
+                x: tileRect.minX,
+                y: tileRect.minY,
+                width: tileRect.width,
+                height: max(imageMaxY - tileRect.minY, 1)
+            )
+        case .bottom:
+            let imageMinY = noteLayout.noteRect.maxY + settings.imageNoteGap
+            return CGRect(
+                x: tileRect.minX,
+                y: imageMinY,
+                width: tileRect.width,
+                height: max(tileRect.maxY - imageMinY, 1)
+            )
+        }
     }
 
     private static func imageNoteLayout(
@@ -413,12 +424,14 @@ nonisolated enum PDFLayoutGenerator {
             textHeight + settings.imageNoteVerticalPadding * 2,
             maximumNoteBlockHeight
         )
-        let noteRect = CGRect(
-            x: tileRect.minX,
-            y: tileRect.maxY - noteHeight,
-            width: tileRect.width,
-            height: noteHeight
-        )
+        let noteY: CGFloat
+        switch settings.note.placement {
+        case .top:
+            noteY = tileRect.maxY - noteHeight
+        case .bottom:
+            noteY = tileRect.minY
+        }
+        let noteRect = CGRect(x: tileRect.minX, y: noteY, width: tileRect.width, height: noteHeight)
 
         return PDFImageNoteLayout(
             noteRect: noteRect,

@@ -382,24 +382,8 @@ private struct PreviewImageCell: View {
             if let loadedImage = loadImage() {
                 GeometryReader { proxy in
                     VStack(spacing: image.hasNote ? noteImageGap : 0) {
-                        if image.hasNote {
-                            Text(image.trimmedNote)
-                                .font(.system(
-                                    size: noteFontSize,
-                                    weight: note.fontWeight.swiftUIFontWeight,
-                                    design: note.fontFamily.swiftUIFontDesign
-                                ))
-                                .foregroundStyle(.black)
-                                .lineLimit(3)
-                                .multilineTextAlignment(note.alignment.swiftUITextAlignment)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(
-                                    maxWidth: .infinity,
-                                    alignment: note.alignment.swiftUIFrameAlignment
-                                )
-                                .padding(.horizontal, 4)
-                                .padding(.vertical, 3)
-                                .layoutPriority(1)
+                        if image.hasNote && note.placement == .top {
+                            noteText
                         }
 
                         GeometryReader { imageProxy in
@@ -424,6 +408,10 @@ private struct PreviewImageCell: View {
                                 .clipped()
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                        if image.hasNote && note.placement == .bottom {
+                            noteText
+                        }
                     }
                     .padding(3)
                     .frame(width: proxy.size.width, height: proxy.size.height)
@@ -446,6 +434,23 @@ private struct PreviewImageCell: View {
 
     private var noteImageGap: CGFloat {
         max(noteFontSize * 0.4, 2)
+    }
+
+    private var noteText: some View {
+        Text(image.trimmedNote)
+            .font(.system(
+                size: noteFontSize,
+                weight: note.fontWeight.swiftUIFontWeight,
+                design: note.fontFamily.swiftUIFontDesign
+            ))
+            .foregroundStyle(.black)
+            .lineLimit(3)
+            .multilineTextAlignment(note.alignment.swiftUITextAlignment)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: note.alignment.swiftUIFrameAlignment)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 3)
+            .layoutPriority(1)
     }
 
     private func previewDrawSize(
