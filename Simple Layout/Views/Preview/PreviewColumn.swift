@@ -23,7 +23,6 @@ struct PreviewColumn: View {
     let header: HeaderSettings
     let note: NoteSettings
     let imageCount: Int
-    let exportMessage: String?
     let pageStartIndex: Int
     let placeImage: (ImageDragPayload, Int) -> Void
     let removeImage: (Int) -> Void
@@ -71,8 +70,6 @@ struct PreviewColumn: View {
                         pageTools
 
                         arrangementControl
-
-                        statusMessage
                     }
                     .padding(32)
 
@@ -280,12 +277,4 @@ struct PreviewColumn: View {
         .controlSize(.large)
     }
 
-    @ViewBuilder
-    private var statusMessage: some View {
-        if let exportMessage {
-            Label(exportMessage, systemImage: "checkmark.circle.fill")
-                .font(.callout)
-                .foregroundStyle(.green)
-        }
-    }
 }

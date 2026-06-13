@@ -54,7 +54,6 @@ struct ContentView: View {
     @AppStorage("noteAlignment") private var noteAlignment: HeaderAlignment = .center
     @AppStorage("noteTemplatePreset") private var noteTemplatePreset: NoteTemplatePreset = .step
     @AppStorage("customNoteTemplatePattern") private var customNoteTemplatePattern = "Step {n}"
-    @State private var exportMessage: String?
     @State private var alert: AppAlert?
     @State private var isExporting = false
     @State private var isPrinting = false
@@ -578,7 +577,6 @@ struct ContentView: View {
             header: headerSettings,
             note: noteSettings,
             imageCount: placedImageCount,
-            exportMessage: exportMessage,
             pageStartIndex: activePreviewPageStartIndex,
             placeImage: placeImage,
             removeImage: removeImage,
@@ -678,12 +676,6 @@ struct ContentView: View {
                 case .free:
                     newImages.forEach(placeNewImageInNextAvailableSlot)
                 }
-            } else {
-                let imageLabel = newImages.count == 1 ? "photo" : "photos"
-                exportMessage = "Added \(newImages.count) \(imageLabel) to the sidebar"
-            }
-            if shouldPlaceImportedImages {
-                exportMessage = nil
             }
             previewPageIndex = activePreviewPageIndex
         }
@@ -694,7 +686,6 @@ struct ContentView: View {
             imageSlots.removeAll()
             imageLibrary.removeAll()
             minimumVisibleSlotCount = 0
-            exportMessage = nil
             previewPageIndex = 0
         }
     }
@@ -722,7 +713,6 @@ struct ContentView: View {
                 imageSlots.count,
                 insertionIndex + capacity
             )
-            exportMessage = nil
             previewPageIndex = insertedPageIndex
         }
     }
@@ -744,7 +734,6 @@ struct ContentView: View {
             let visibleSlotCountAfterRemoval = imageSlots.count
             trimTrailingEmptySlots()
             minimumVisibleSlotCount = placedImageCount == 0 ? 0 : visibleSlotCountAfterRemoval
-            exportMessage = nil
             previewPageIndex = min(removedPageIndex, max(pageCount - 1, 0))
         }
     }
@@ -755,7 +744,6 @@ struct ContentView: View {
         performUndoableLayoutChange("Delete All Pages") {
             imageSlots.removeAll()
             minimumVisibleSlotCount = 0
-            exportMessage = nil
             previewPageIndex = 0
             noteEditor = nil
         }
@@ -798,7 +786,6 @@ struct ContentView: View {
             imageSlots.replaceSubrange(sourceRange, with: destinationPage)
             imageSlots.replaceSubrange(destinationRange, with: sourcePage)
             minimumVisibleSlotCount = max(minimumVisibleSlotCount, imageSlots.count)
-            exportMessage = nil
             previewPageIndex = destinationPageIndex
         }
     }
@@ -862,7 +849,6 @@ struct ContentView: View {
         let image = packedImages.remove(at: source)
         packedImages.insert(image, at: safeDestination)
         imageSlots = packedImages.map { Optional.some($0) }
-        exportMessage = nil
         previewPageIndex = activePreviewPageIndex
     }
 
@@ -879,7 +865,6 @@ struct ContentView: View {
         }
         imageSlots[destination] = image
         trimTrailingEmptySlots()
-        exportMessage = nil
         previewPageIndex = activePreviewPageIndex
     }
 
@@ -913,7 +898,6 @@ struct ContentView: View {
             at: safeDestination
         )
         imageSlots = packedImages.map { Optional.some($0) }
-        exportMessage = nil
         previewPageIndex = activePreviewPageIndex
     }
 
@@ -931,7 +915,6 @@ struct ContentView: View {
         } else {
             imageSlots.insert(copiedImage, at: destination)
         }
-        exportMessage = nil
         previewPageIndex = activePreviewPageIndex
     }
 
@@ -948,7 +931,6 @@ struct ContentView: View {
         performUndoableLayoutChange(trimmedNote.isEmpty ? "Remove Note" : "Edit Note") {
             image.note = trimmedNote
             imageSlots[index] = image
-            exportMessage = nil
         }
     }
 
@@ -971,7 +953,6 @@ struct ContentView: View {
                 imageNumber += 1
             }
 
-            exportMessage = nil
         }
     }
 
@@ -983,8 +964,6 @@ struct ContentView: View {
                 image.note = ""
                 imageSlots[slotIndex] = image
             }
-
-            exportMessage = nil
         }
     }
 
@@ -1043,7 +1022,6 @@ struct ContentView: View {
         performUndoableLayoutChange("Rotate Image") {
             image.rotationDegrees = (image.normalizedRotationDegrees + 90) % 360
             imageSlots[index] = image
-            exportMessage = nil
         }
     }
 
@@ -1052,7 +1030,6 @@ struct ContentView: View {
 
         performUndoableLayoutChange("Rotate Image") {
             imageLibrary[index].rotationDegrees = (imageLibrary[index].normalizedRotationDegrees + 90) % 360
-            exportMessage = nil
         }
     }
 
@@ -1068,7 +1045,6 @@ struct ContentView: View {
                 imageSlots[index] = nil
                 trimTrailingEmptySlots()
             }
-            exportMessage = nil
             if placedImageCount == 0 {
                 minimumVisibleSlotCount = 0
             }
@@ -1081,7 +1057,6 @@ struct ContentView: View {
 
         performUndoableLayoutChange("Remove Photo") {
             imageLibrary.remove(at: index)
-            exportMessage = nil
         }
     }
 
@@ -1095,7 +1070,6 @@ struct ContentView: View {
             case .free:
                 trimTrailingEmptySlots()
             }
-            exportMessage = nil
             previewPageIndex = activePreviewPageIndex
         }
     }
@@ -1265,7 +1239,6 @@ struct ContentView: View {
             clearLayoutHistory()
             markCurrentProjectSaved()
             updateProjectDisplayName(from: url)
-            exportMessage = "Opened project \(url.lastPathComponent)"
             warnAboutInaccessibleImagesIfNeeded()
         } catch {
             alert = AppAlert(
@@ -1306,7 +1279,6 @@ struct ContentView: View {
                 try data.write(to: url, options: .atomic)
                 markProjectSaved(data)
                 updateProjectDisplayName(from: url)
-                exportMessage = "Saved project \(url.lastPathComponent)"
                 Task { @MainActor in
                     afterSave?()
                 }
@@ -1391,9 +1363,7 @@ struct ContentView: View {
             isPresentingImageReconnectPanel = false
             guard response == .OK, let selectedURL = panel.url else { return }
 
-            if refreshImageAccess(at: slotIndex, using: selectedURL) {
-                exportMessage = "Reconnected \(selectedURL.lastPathComponent)"
-            }
+            _ = refreshImageAccess(at: slotIndex, using: selectedURL)
 
             warnAboutInaccessibleImagesIfNeeded()
         }
@@ -1423,11 +1393,7 @@ struct ContentView: View {
             isPresentingImageReconnectPanel = false
             guard response == .OK, let folderURL = panel.url else { return }
 
-            let refreshedCount = refreshImageAccess(for: slotIndices, in: folderURL)
-            if refreshedCount > 0 {
-                let imageLabel = refreshedCount == 1 ? "image" : "images"
-                exportMessage = "Reconnected \(refreshedCount) \(imageLabel)"
-            }
+            _ = refreshImageAccess(for: slotIndices, in: folderURL)
 
             warnAboutInaccessibleImagesIfNeeded()
         }
@@ -1666,7 +1632,6 @@ struct ContentView: View {
         minimumVisibleSlotCount = snapshot.minimumVisibleSlotCount
         previewPageIndex = min(snapshot.previewPageIndex, max(pageCount - 1, 0))
         noteEditor = nil
-        exportMessage = nil
     }
 
     private func clearLayoutHistory() {
@@ -1746,7 +1711,6 @@ struct ContentView: View {
                     }
                 }
             } catch is CancellationError {
-                exportMessage = nil
             } catch {
                 alert = AppAlert(
                     title: "Preview Failed",
@@ -1791,7 +1755,6 @@ struct ContentView: View {
                     }
                 }
             } catch is CancellationError {
-                exportMessage = nil
             } catch {
                 alert = AppAlert(
                     title: "Print Failed",
@@ -1982,7 +1945,6 @@ struct ContentView: View {
                 }
             } catch is CancellationError {
                 exportDebugLog("Export cancelled at \(elapsedMilliseconds()) ms")
-                exportMessage = nil
                 try? FileManager.default.removeItem(at: destinationURL)
                 finishPDFProgress()
                 return
@@ -2005,7 +1967,6 @@ struct ContentView: View {
 
             exportDebugLog("Cleaning up export progress at \(elapsedMilliseconds()) ms")
             finishPDFProgress()
-            exportMessage = "Saved \(destinationURL.lastPathComponent)"
             exportDebugLog("Export completed successfully at \(elapsedMilliseconds()) ms: \(destinationURL.path)")
         }
 
