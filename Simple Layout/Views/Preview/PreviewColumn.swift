@@ -71,7 +71,7 @@ struct PreviewColumn: View {
 
                         arrangementControl
                     }
-                    .padding(32)
+                    .padding(16)
 
                     Spacer(minLength: 0)
                 }
@@ -117,7 +117,7 @@ struct PreviewColumn: View {
     private func previewSheetWidth(in availableSize: CGSize) -> CGFloat {
         let aspectRatio = pageSize.height > 0 ? pageSize.width / pageSize.height : 8.5 / 11.0
         let horizontalChrome: CGFloat = 136
-        let verticalChrome: CGFloat = 320
+        let verticalChrome: CGFloat = 240
         let widthBound = availableSize.width - horizontalChrome
         let heightBound = (availableSize.height - verticalChrome) * aspectRatio
         let computedWidth = min(widthBound, heightBound)
