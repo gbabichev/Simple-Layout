@@ -71,6 +71,7 @@ struct ContentView: View {
     @AppStorage("isInspectorPresented") private var isInspectorPresented = true
     @State private var previewPageIndex = 0
     @State private var noteEditor: ImageNoteEditorState?
+    @State private var cropEditor: ImageCropEditorState?
 
     private var gridDimensions: GridDimensions {
         selectedGrid.dimensions(customColumns: customColumns, customRows: customRows)
@@ -269,7 +270,8 @@ struct ContentView: View {
                 LayoutProjectImageSlot(
                     url: image.url,
                     note: image.note,
-                    rotationDegrees: image.rotationDegrees
+                    rotationDegrees: image.rotationDegrees,
+                    cropAdjustment: image.cropAdjustment
                 )
             },
             imageSlots: visibleImageSlots.map { image in
@@ -478,6 +480,21 @@ struct ContentView: View {
                 }
             )
         }
+        .sheet(item: $cropEditor) { editor in
+            ImageCropEditorSheet(
+                image: editor.image,
+                imageScaleMode: imageScaleMode,
+                containerAspectRatio: editor.containerAspectRatio,
+                initialAdjustment: editor.image.cropAdjustment,
+                save: { adjustment in
+                    updateCropAdjustment(adjustment, at: editor.slotIndex)
+                    cropEditor = nil
+                },
+                cancel: {
+                    cropEditor = nil
+                }
+            )
+        }
         .overlay {
             if aboutController.isPresented {
                 AboutOverlayView(isPresented: $aboutController.isPresented)
@@ -597,6 +614,7 @@ struct ContentView: View {
             placeImage: placeImage,
             removeImage: removeImage,
             editNote: editNote,
+            editCrop: editCrop,
             rotateImage: rotateImage,
             previewPage: previewActivePagePDF,
             addBlankPage: addBlankPageAfterCurrentPage,
@@ -766,6 +784,7 @@ struct ContentView: View {
             minimumVisibleSlotCount = 0
             previewPageIndex = 0
             noteEditor = nil
+            cropEditor = nil
         }
     }
 
@@ -913,7 +932,8 @@ struct ContentView: View {
             ImageFile(
                 url: image.url,
                 note: image.note,
-                rotationDegrees: image.rotationDegrees
+                rotationDegrees: image.rotationDegrees,
+                cropAdjustment: image.cropAdjustment
             ),
             at: safeDestination
         )
@@ -928,7 +948,8 @@ struct ContentView: View {
         let copiedImage = ImageFile(
             url: image.url,
             note: image.note,
-            rotationDegrees: image.rotationDegrees
+            rotationDegrees: image.rotationDegrees,
+            cropAdjustment: image.cropAdjustment
         )
         if imageSlots[destination] == nil {
             imageSlots[destination] = copiedImage
@@ -952,6 +973,38 @@ struct ContentView: View {
             image.note = trimmedNote
             imageSlots[index] = image
         }
+    }
+
+    private func editCrop(at index: Int) {
+        guard imageSlots.indices.contains(index), let image = imageSlots[index] else { return }
+
+        cropEditor = ImageCropEditorState(
+            slotIndex: index,
+            image: image,
+            containerAspectRatio: cropEditorAspectRatio()
+        )
+    }
+
+    private func updateCropAdjustment(_ adjustment: ImageCropAdjustment, at index: Int) {
+        guard imageSlots.indices.contains(index), var image = imageSlots[index] else { return }
+
+        performUndoableLayoutChange(adjustment.isDefault ? "Reset Crop" : "Adjust Crop") {
+            image.cropAdjustment = adjustment
+            imageSlots[index] = image
+        }
+    }
+
+    private func cropEditorAspectRatio() -> CGFloat {
+        let columns = max(gridDimensions.columns, 1)
+        let rows = max(gridDimensions.rows, 1)
+        let availableWidth = max(currentPageSize.width - CGFloat(pageMargin) * 2, 1)
+        let availableHeight = max(currentPageSize.height - CGFloat(pageMargin) * 2, 1)
+        let horizontalSpacing = CGFloat(columns - 1) * CGFloat(imageTilePadding)
+        let verticalSpacing = CGFloat(rows - 1) * CGFloat(imageTilePadding)
+        let cellWidth = max((availableWidth - horizontalSpacing) / CGFloat(columns), 1)
+        let cellHeight = max((availableHeight - verticalSpacing) / CGFloat(rows), 1)
+
+        return max(cellWidth / cellHeight, 0.2)
     }
 
     private func applyNoteTemplate() {
@@ -1110,7 +1163,8 @@ struct ContentView: View {
             imageLibrary.append(
                 ImageFile(
                     url: image.url,
-                    rotationDegrees: image.rotationDegrees
+                    rotationDegrees: image.rotationDegrees,
+                    cropAdjustment: image.cropAdjustment
                 )
             )
         }
@@ -1125,7 +1179,8 @@ struct ContentView: View {
             images.append(
                 ImageFile(
                     url: image.url,
-                    rotationDegrees: image.rotationDegrees
+                    rotationDegrees: image.rotationDegrees,
+                    cropAdjustment: image.cropAdjustment
                 )
             )
         }
@@ -1483,7 +1538,8 @@ struct ContentView: View {
         imageSlots[slotIndex] = ImageFile(
             url: selectedURL,
             note: image.note,
-            rotationDegrees: image.rotationDegrees
+            rotationDegrees: image.rotationDegrees,
+            cropAdjustment: image.cropAdjustment
         )
         updateImageLibraryURL(from: image.url, to: selectedURL)
         return true
@@ -1510,7 +1566,8 @@ struct ContentView: View {
             return ImageFile(
                 url: candidateURL,
                 note: image.note,
-                rotationDegrees: image.rotationDegrees
+                rotationDegrees: image.rotationDegrees,
+                cropAdjustment: image.cropAdjustment
             )
         }
 
@@ -1532,7 +1589,8 @@ struct ContentView: View {
             imageLibrary[index] = ImageFile(
                 url: newURL,
                 note: imageLibrary[index].note,
-                rotationDegrees: imageLibrary[index].rotationDegrees
+                rotationDegrees: imageLibrary[index].rotationDegrees,
+                cropAdjustment: imageLibrary[index].cropAdjustment
             )
         } else {
             appendImagesToLibrary([ImageFile(url: newURL)])
@@ -1672,6 +1730,7 @@ struct ContentView: View {
         }
 
         noteEditor = nil
+        cropEditor = nil
         previewPageIndex = 0
     }
 
@@ -1720,6 +1779,7 @@ struct ContentView: View {
         minimumVisibleSlotCount = snapshot.minimumVisibleSlotCount
         previewPageIndex = min(snapshot.previewPageIndex, max(pageCount - 1, 0))
         noteEditor = nil
+        cropEditor = nil
     }
 
     private func clearLayoutHistory() {
@@ -1761,7 +1821,8 @@ struct ContentView: View {
                 PDFImageSlot(
                     url: $0.url,
                     note: $0.note,
-                    rotationDegrees: $0.rotationDegrees
+                    rotationDegrees: $0.rotationDegrees,
+                    cropAdjustment: $0.cropAdjustment
                 )
             }
         }

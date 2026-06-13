@@ -28,6 +28,7 @@ struct PreviewColumn: View {
     let placeImage: (ImageDragPayload, Int) -> Void
     let removeImage: (Int) -> Void
     let editNote: (Int) -> Void
+    let editCrop: (Int) -> Void
     let rotateImage: (Int) -> Void
     let previewPage: () -> Void
     let addBlankPage: () -> Void
@@ -200,6 +201,7 @@ struct PreviewColumn: View {
             placeImage: placeImage,
             removeImage: removeImage,
             editNote: editNote,
+            editCrop: editCrop,
             rotateImage: rotateImage,
             previewWidth: width
         )
@@ -369,6 +371,7 @@ private struct PageThumbnailButton: View {
                 placeImage: { _, _ in },
                 removeImage: { _ in },
                 editNote: { _ in },
+                editCrop: { _ in },
                 rotateImage: { _ in },
                 previewWidth: thumbnailWidth,
                 shadowStyle: .thumbnail

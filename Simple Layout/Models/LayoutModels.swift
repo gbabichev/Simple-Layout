@@ -26,11 +26,18 @@ nonisolated struct ImageFile: Identifiable, Hashable {
     let url: URL
     var note = ""
     var rotationDegrees = 0
+    var cropAdjustment = ImageCropAdjustment()
 
-    init(url: URL, note: String = "", rotationDegrees: Int = 0) {
+    init(
+        url: URL,
+        note: String = "",
+        rotationDegrees: Int = 0,
+        cropAdjustment: ImageCropAdjustment = ImageCropAdjustment()
+    ) {
         self.url = url
         self.note = note
         self.rotationDegrees = rotationDegrees
+        self.cropAdjustment = cropAdjustment
     }
 
     var trimmedNote: String {
@@ -44,6 +51,27 @@ nonisolated struct ImageFile: Identifiable, Hashable {
     var normalizedRotationDegrees: Int {
         let normalizedDegrees = ((rotationDegrees % 360) + 360) % 360
         return (normalizedDegrees / 90) * 90
+    }
+}
+
+nonisolated struct ImageCropAdjustment: Hashable, Codable, Sendable {
+    var zoom: Double
+    var offsetX: Double
+    var offsetY: Double
+
+    static let minimumZoom = 0.5
+    static let maximumZoom = 4.0
+    static let minimumOffset = -1.0
+    static let maximumOffset = 1.0
+
+    init(zoom: Double = 1.0, offsetX: Double = 0.0, offsetY: Double = 0.0) {
+        self.zoom = min(max(zoom, Self.minimumZoom), Self.maximumZoom)
+        self.offsetX = min(max(offsetX, Self.minimumOffset), Self.maximumOffset)
+        self.offsetY = min(max(offsetY, Self.minimumOffset), Self.maximumOffset)
+    }
+
+    var isDefault: Bool {
+        zoom == 1.0 && offsetX == 0.0 && offsetY == 0.0
     }
 }
 
@@ -77,6 +105,16 @@ struct ImageSidebarItem: Identifiable {
 struct ImageNoteEditorState: Identifiable {
     let slotIndex: Int
     let initialNote: String
+
+    var id: Int {
+        slotIndex
+    }
+}
+
+struct ImageCropEditorState: Identifiable {
+    let slotIndex: Int
+    let image: ImageFile
+    let containerAspectRatio: CGFloat
 
     var id: Int {
         slotIndex
@@ -154,11 +192,18 @@ nonisolated struct PDFImageSlot: Sendable {
     let url: URL
     let note: String
     let rotationDegrees: Int
+    let cropAdjustment: ImageCropAdjustment
 
-    init(url: URL, note: String = "", rotationDegrees: Int = 0) {
+    init(
+        url: URL,
+        note: String = "",
+        rotationDegrees: Int = 0,
+        cropAdjustment: ImageCropAdjustment = ImageCropAdjustment()
+    ) {
         self.url = url
         self.note = note
         self.rotationDegrees = rotationDegrees
+        self.cropAdjustment = cropAdjustment
     }
 
     var trimmedNote: String {

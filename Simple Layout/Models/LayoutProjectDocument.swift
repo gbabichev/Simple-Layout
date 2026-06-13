@@ -60,7 +60,7 @@ nonisolated struct LayoutProjectDocument: FileDocument {
 }
 
 nonisolated struct LayoutProject: Codable {
-    static let currentSchemaVersion = 4
+    static let currentSchemaVersion = 5
 
     var schemaVersion: Int
     var arrangementMode: ImageArrangementMode
@@ -260,7 +260,8 @@ nonisolated struct LayoutProject: Codable {
             return LayoutProjectImageSlot(
                 url: slot.url,
                 note: "",
-                rotationDegrees: slot.rotationDegrees
+                rotationDegrees: slot.rotationDegrees,
+                cropAdjustment: slot.cropAdjustment
             )
         }
     }
@@ -270,23 +271,32 @@ nonisolated struct LayoutProjectImageSlot: Codable {
     let url: URL
     let note: String
     let rotationDegrees: Int
+    let cropAdjustment: ImageCropAdjustment
 
     private enum CodingKeys: String, CodingKey {
         case url
         case note
         case rotationDegrees
+        case cropAdjustment
     }
 
     init(image: ImageFile) {
         url = image.url
         note = image.note
         rotationDegrees = image.rotationDegrees
+        cropAdjustment = image.cropAdjustment
     }
 
-    init(url: URL, note: String = "", rotationDegrees: Int = 0) {
+    init(
+        url: URL,
+        note: String = "",
+        rotationDegrees: Int = 0,
+        cropAdjustment: ImageCropAdjustment = ImageCropAdjustment()
+    ) {
         self.url = url
         self.note = note
         self.rotationDegrees = rotationDegrees
+        self.cropAdjustment = cropAdjustment
     }
 
     init(from decoder: Decoder) throws {
@@ -295,13 +305,18 @@ nonisolated struct LayoutProjectImageSlot: Codable {
         url = try container.decode(URL.self, forKey: .url)
         note = try container.decodeIfPresent(String.self, forKey: .note) ?? ""
         rotationDegrees = try container.decodeIfPresent(Int.self, forKey: .rotationDegrees) ?? 0
+        cropAdjustment = try container.decodeIfPresent(
+            ImageCropAdjustment.self,
+            forKey: .cropAdjustment
+        ) ?? ImageCropAdjustment()
     }
 
     func imageFile() -> ImageFile {
         return ImageFile(
             url: url,
             note: note,
-            rotationDegrees: rotationDegrees
+            rotationDegrees: rotationDegrees,
+            cropAdjustment: cropAdjustment
         )
     }
 }

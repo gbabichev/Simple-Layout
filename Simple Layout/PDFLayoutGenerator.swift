@@ -465,7 +465,12 @@ nonisolated enum PDFLayoutGenerator {
 
         let rotationDegrees = imageSlot.normalizedRotationDegrees
         let rotatedSize = rotatedImageSize(image.size, rotationDegrees: rotationDegrees)
-        let drawRect = aspectRect(for: rotatedSize, in: cellRect, mode: settings.imageScaleMode)
+        let baseDrawRect = aspectRect(for: rotatedSize, in: cellRect, mode: settings.imageScaleMode)
+        let drawRect = adjustedImageDrawRect(
+            baseDrawRect,
+            in: cellRect,
+            adjustment: imageSlot.cropAdjustment
+        )
         let unrotatedDrawSize = unrotatedDrawSize(for: drawRect.size, rotationDegrees: rotationDegrees)
         let outputImage = optimizedImage(
             at: imageURL,
@@ -613,6 +618,29 @@ nonisolated enum PDFLayoutGenerator {
         }
 
         return data as Data
+    }
+
+    private static func adjustedImageDrawRect(
+        _ drawRect: CGRect,
+        in container: CGRect,
+        adjustment: ImageCropAdjustment
+    ) -> CGRect {
+        let zoom = CGFloat(adjustment.zoom)
+        let adjustedSize = CGSize(
+            width: drawRect.width * zoom,
+            height: drawRect.height * zoom
+        )
+        let center = CGPoint(
+            x: drawRect.midX + CGFloat(adjustment.offsetX) * container.width,
+            y: drawRect.midY - CGFloat(adjustment.offsetY) * container.height
+        )
+
+        return CGRect(
+            x: center.x - adjustedSize.width / 2,
+            y: center.y - adjustedSize.height / 2,
+            width: adjustedSize.width,
+            height: adjustedSize.height
+        )
     }
 
     private static func aspectRect(for imageSize: CGSize, in container: CGRect, mode: ImageScaleMode) -> CGRect {

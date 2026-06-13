@@ -25,6 +25,7 @@ struct LayoutPreview: View {
     let placeImage: (ImageDragPayload, Int) -> Void
     let removeImage: (Int) -> Void
     let editNote: (Int) -> Void
+    let editCrop: (Int) -> Void
     let rotateImage: (Int) -> Void
     let previewWidth: CGFloat
     var shadowStyle: LayoutPreviewShadowStyle = .standard
@@ -106,6 +107,7 @@ struct LayoutPreview: View {
                             placeImage: placeImage,
                             removeImage: removeImage,
                             editNote: editNote,
+                            editCrop: editCrop,
                             rotateImage: rotateImage
                         )
                         .frame(width: slotRect.width, height: slotRect.height)
@@ -257,6 +259,7 @@ private struct PreviewGridSlot: View {
     let placeImage: (ImageDragPayload, Int) -> Void
     let removeImage: (Int) -> Void
     let editNote: (Int) -> Void
+    let editCrop: (Int) -> Void
     let rotateImage: (Int) -> Void
 
     @State private var isDropTargeted = false
@@ -288,17 +291,31 @@ private struct PreviewGridSlot: View {
         .overlay(alignment: .top) {
             if image != nil && isHovered {
                 HStack {
-                    Button {
-                        editNote(destinationIndex)
-                    } label: {
-                        Image(systemName: image?.hasNote == true ? "pencil" : "note.text")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 18, height: 18)
-                            .background(Color.black.opacity(0.72), in: Circle())
+                    HStack(spacing: 5) {
+                        Button {
+                            editNote(destinationIndex)
+                        } label: {
+                            Image(systemName: image?.hasNote == true ? "pencil" : "note.text")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 18, height: 18)
+                                .background(Color.black.opacity(0.72), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(image?.hasNote == true ? "Edit note" : "Add note")
+
+                        Button {
+                            editCrop(destinationIndex)
+                        } label: {
+                            Image(systemName: "crop")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 18, height: 18)
+                                .background(Color.black.opacity(0.72), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .help("Adjust crop")
                     }
-                    .buttonStyle(.plain)
-                    .help(image?.hasNote == true ? "Edit note" : "Add note")
 
                     Spacer()
 
@@ -342,6 +359,35 @@ private struct PreviewGridSlot: View {
             guard image != nil else { return }
 
             editNote(destinationIndex)
+        }
+        .contextMenu {
+            if image != nil {
+                Button {
+                    editCrop(destinationIndex)
+                } label: {
+                    Label("Adjust Crop", systemImage: "crop")
+                }
+
+                Button {
+                    editNote(destinationIndex)
+                } label: {
+                    Label(image?.hasNote == true ? "Edit Note" : "Add Note", systemImage: "note.text")
+                }
+
+                Button {
+                    rotateImage(destinationIndex)
+                } label: {
+                    Label("Rotate Image", systemImage: "rotate.right")
+                }
+
+                Divider()
+
+                Button(role: .destructive) {
+                    removeImage(destinationIndex)
+                } label: {
+                    Label("Remove Image", systemImage: "xmark")
+                }
+            }
         }
         .onDrop(of: [.text], isTargeted: $isDropTargeted) { providers in
             handleDrop(providers)
@@ -396,11 +442,19 @@ private struct PreviewImageCell: View {
                                 in: availableSize,
                                 rotationDegrees: image.normalizedRotationDegrees
                             )
+                            let adjustedDrawSize = CGSize(
+                                width: drawSize.width * CGFloat(image.cropAdjustment.zoom),
+                                height: drawSize.height * CGFloat(image.cropAdjustment.zoom)
+                            )
 
                             Image(nsImage: loadedImage)
                                 .resizable()
-                                .frame(width: drawSize.width, height: drawSize.height)
+                                .frame(width: adjustedDrawSize.width, height: adjustedDrawSize.height)
                                 .rotationEffect(.degrees(Double(image.normalizedRotationDegrees)))
+                                .offset(
+                                    x: CGFloat(image.cropAdjustment.offsetX) * availableSize.width,
+                                    y: CGFloat(image.cropAdjustment.offsetY) * availableSize.height
+                                )
                                 .frame(
                                     width: availableSize.width,
                                     height: availableSize.height
