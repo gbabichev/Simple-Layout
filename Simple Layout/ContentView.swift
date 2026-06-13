@@ -351,6 +351,7 @@ struct ContentView: View {
                 .navigationSubtitle(layoutNavigationSubtitle)
                 .inspector(isPresented: $isInspectorPresented) {
                     inspectorView
+                        .inspectorColumnWidth(300)
                 }
         }
         .frame(minHeight: 640)
@@ -576,7 +577,6 @@ struct ContentView: View {
             pageNumberPlacement: pageNumberPlacement,
             header: headerSettings,
             note: noteSettings,
-            pageSizeDescription: pageSizeDescription,
             imageCount: placedImageCount,
             exportMessage: exportMessage,
             pageStartIndex: activePreviewPageStartIndex,

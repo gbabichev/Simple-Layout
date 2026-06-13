@@ -32,6 +32,7 @@ struct ToolSection<Content: View>: View {
 
             content
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -52,7 +53,9 @@ struct ControlRow<Content: View>: View {
             content
                 .labelsHidden()
                 .controlSize(.regular)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -82,7 +85,9 @@ struct SettingsRow<Control: View>: View {
             control
                 .labelsHidden()
                 .controlSize(.regular)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -105,6 +110,7 @@ struct InspectorGroup<Content: View>: View {
 
             content
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

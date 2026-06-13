@@ -51,6 +51,7 @@ struct InspectorColumn: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
+            .frame(maxWidth: .infinity)
             .padding(.horizontal, 14)
             .padding(.top, 14)
             .padding(.bottom, 10)
@@ -65,9 +66,10 @@ struct InspectorColumn: View {
                     }
                 }
                 .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .frame(maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private var layoutPagesContent: some View {

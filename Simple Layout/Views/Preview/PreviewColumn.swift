@@ -22,7 +22,6 @@ struct PreviewColumn: View {
     let pageNumberPlacement: PageNumberPlacement
     let header: HeaderSettings
     let note: NoteSettings
-    let pageSizeDescription: String
     let imageCount: Int
     let exportMessage: String?
     let pageStartIndex: Int
@@ -73,9 +72,7 @@ struct PreviewColumn: View {
 
                         arrangementControl
 
-                        previewSummary
-
-                        exportSummary
+                        statusMessage
                     }
                     .padding(32)
 
@@ -283,26 +280,12 @@ struct PreviewColumn: View {
         .controlSize(.large)
     }
 
-    private var previewSummary: some View {
-        HStack(spacing: 18) {
-            SummaryMetric(title: "Sheet", value: pageSizeDescription)
-            SummaryMetric(title: "Grid", value: "\(gridDimensions.columns)x\(gridDimensions.rows)")
-            SummaryMetric(title: "Slots", value: "\(gridDimensions.capacity)")
-        }
-    }
-
-    private var exportSummary: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 18) {
-                SummaryMetric(title: "Images", value: "\(imageCount)")
-                SummaryMetric(title: "Per Page", value: "\(gridDimensions.capacity)")
-                SummaryMetric(title: "Pages", value: "\(pageCount)")
-            }
-
-            if let exportMessage {
-                Label(exportMessage, systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
-            }
+    @ViewBuilder
+    private var statusMessage: some View {
+        if let exportMessage {
+            Label(exportMessage, systemImage: "checkmark.circle.fill")
+                .font(.callout)
+                .foregroundStyle(.green)
         }
     }
 }

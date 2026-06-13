@@ -29,14 +29,12 @@ struct NoteControls: View {
                                 Text(preset.label).tag(preset)
                             }
                         }
-                        .frame(width: 220)
                     }
 
                     if noteTemplatePreset == .custom {
                         SettingsRow("Pattern", subtitle: "{n}, {A}, {page}, {slot}, {row}, {col}") {
                             TextField("Step {n}", text: $customNoteTemplatePattern)
                                 .textFieldStyle(.roundedBorder)
-                                .frame(width: 220)
                         }
                     }
 
@@ -69,25 +67,22 @@ struct NoteControls: View {
                                     Text(family.label).tag(family)
                                 }
                             }
-                            .frame(width: 132)
 
                             Picker("Weight", selection: $noteFontWeight) {
                                 ForEach(HeaderFontWeight.allCases) { weight in
                                     Text(weight.label).tag(weight)
                                 }
                             }
-                            .frame(width: 112)
                         }
                     }
 
                     ControlRow("Size") {
                         HStack(spacing: 10) {
                             Slider(value: $noteFontSize, in: 6...36, step: 1)
-                                .frame(width: 156)
+                                .layoutPriority(1)
 
                             Text("\(Int(noteFontSize)) pt")
                                 .monospacedDigit()
-                                .frame(width: 48, alignment: .trailing)
 
                             ResetValueButton(title: "Reset note font size") {
                                 noteFontSize = LayoutDefaults.noteFontSize
@@ -107,7 +102,6 @@ struct NoteControls: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-                    .frame(width: 220)
                 }
             }
         }

@@ -30,25 +30,22 @@ struct HeaderControls: View {
                                     Text(family.label).tag(family)
                                 }
                             }
-                            .frame(width: 132)
 
                             Picker("Weight", selection: $headerFontWeight) {
                                 ForEach(HeaderFontWeight.allCases) { weight in
                                     Text(weight.label).tag(weight)
                                 }
                             }
-                            .frame(width: 112)
                         }
                     }
 
                     ControlRow("Size") {
                         HStack(spacing: 10) {
                             Slider(value: $headerFontSize, in: 8...72, step: 1)
-                                .frame(width: 156)
+                                .layoutPriority(1)
 
                             Text("\(Int(headerFontSize)) pt")
                                 .monospacedDigit()
-                                .frame(width: 48, alignment: .trailing)
 
                             ResetValueButton(title: "Reset header font size") {
                                 headerFontSize = LayoutDefaults.headerFontSize
@@ -68,7 +65,6 @@ struct HeaderControls: View {
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
-                    .frame(width: 220)
                 }
             }
 
