@@ -30,15 +30,15 @@ struct LayoutControls: View {
             if selectedGrid == .custom {
                 SettingsRow("Custom Grid", subtitle: "Set the number of image slots on each page.") {
                     VStack(alignment: .leading, spacing: 8) {
-                        Stepper(value: $customColumns, in: 1...12) {
-                            Text("Columns \(customColumns)")
-                                .monospacedDigit()
+                        HStack(spacing: 10) {
+                            GridDimensionField(title: "Columns", value: $customColumns)
+                            GridDimensionField(title: "Rows", value: $customRows)
                         }
 
-                        Stepper(value: $customRows, in: 1...12) {
-                            Text("Rows \(customRows)")
-                                .monospacedDigit()
-                        }
+                        Text("\(customColumns) x \(customRows), \(customColumns * customRows) slots/page")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
                     }
                 }
             }
@@ -79,6 +79,38 @@ struct LayoutControls: View {
                         imageTilePadding = LayoutDefaults.imageTilePadding
                     }
                 }
+            }
+        }
+    }
+}
+
+private struct GridDimensionField: View {
+    let title: String
+    @Binding var value: Int
+
+    private var clampedValue: Binding<Int> {
+        Binding {
+            min(max(value, 1), 12)
+        } set: { newValue in
+            value = min(max(newValue, 1), 12)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 6) {
+                TextField("", value: clampedValue, format: .number)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 46)
+                    .monospacedDigit()
+
+                Stepper(title, value: clampedValue, in: 1...12)
+                    .labelsHidden()
+                    .fixedSize()
             }
         }
     }
