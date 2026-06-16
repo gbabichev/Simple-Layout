@@ -53,6 +53,8 @@ struct LayoutControls: View {
                 .labelsHidden()
             }
 
+            Divider()
+            
             SettingsRow("Margins", subtitle: "Space between the page edge and content.") {
                 NumberedSlider(
                     value: $pageMargin,

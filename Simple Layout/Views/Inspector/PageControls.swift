@@ -47,6 +47,8 @@ struct PageControls: View {
                 .labelsHidden()
             }
 
+            Divider()
+            
             SettingsRow("Page Numbers", subtitle: "Show a small number in the PDF footer.") {
                 Toggle("", isOn: $showsPageNumbers)
                     .toggleStyle(.switch)
@@ -65,6 +67,8 @@ struct PageControls: View {
                 }
             }
 
+            Divider()
+            
             SettingsRow("PDF Compression", subtitle: pdfCompression.subtitle) {
                 Picker("PDF Compression", selection: $pdfCompression) {
                     ForEach(PDFCompressionPreset.allCases) { preset in
