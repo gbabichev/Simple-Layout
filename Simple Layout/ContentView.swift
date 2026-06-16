@@ -697,7 +697,7 @@ struct ContentView: View {
 
         guard panel.runModal() == .OK else { return }
 
-        let newImages = panel.urls.map { ImageFile(url: $0) }
+        let newImages = sortedImageImportURLs(panel.urls).map { ImageFile(url: $0) }
         guard !newImages.isEmpty else { return }
 
         performUndoableLayoutChange(newImages.count == 1 ? "Add Image" : "Add Images") {
@@ -718,6 +718,17 @@ struct ContentView: View {
                 }
             }
             previewPageIndex = activePreviewPageIndex
+        }
+    }
+
+    private func sortedImageImportURLs(_ urls: [URL]) -> [URL] {
+        urls.sorted { lhs, rhs in
+            let nameComparison = lhs.lastPathComponent.localizedStandardCompare(rhs.lastPathComponent)
+            if nameComparison != .orderedSame {
+                return nameComparison == .orderedAscending
+            }
+
+            return lhs.standardizedFileURL.path.localizedStandardCompare(rhs.standardizedFileURL.path) == .orderedAscending
         }
     }
 
