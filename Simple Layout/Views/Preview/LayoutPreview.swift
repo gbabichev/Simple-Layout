@@ -22,6 +22,7 @@ struct LayoutPreview: View {
     let pageNumberPlacement: PageNumberPlacement
     let header: HeaderSettings
     let note: NoteSettings
+    var showsImageNotes = true
     let placeImage: (ImageDragPayload, Int) -> Void
     let removeImage: (Int) -> Void
     let editNote: (Int) -> Void
@@ -77,7 +78,7 @@ struct LayoutPreview: View {
                                 weight: header.fontWeight.swiftUIFontWeight,
                                 design: header.fontFamily.swiftUIFontDesign
                             ))
-                            .foregroundStyle(.black)
+                            .foregroundStyle(.secondary)
                             .multilineTextAlignment(header.alignment.swiftUITextAlignment)
                             .lineLimit(4)
                             .frame(
@@ -104,6 +105,7 @@ struct LayoutPreview: View {
                             imageScaleMode: imageScaleMode,
                             note: note,
                             noteFontSize: notePreviewFontSize,
+                            showsImageNotes: showsImageNotes,
                             placeImage: placeImage,
                             removeImage: removeImage,
                             editNote: editNote,
@@ -256,6 +258,7 @@ private struct PreviewGridSlot: View {
     let imageScaleMode: ImageScaleMode
     let note: NoteSettings
     let noteFontSize: CGFloat
+    let showsImageNotes: Bool
     let placeImage: (ImageDragPayload, Int) -> Void
     let removeImage: (Int) -> Void
     let editNote: (Int) -> Void
@@ -272,7 +275,8 @@ private struct PreviewGridSlot: View {
                     image: image,
                     imageScaleMode: imageScaleMode,
                     note: note,
-                    noteFontSize: noteFontSize
+                    noteFontSize: noteFontSize,
+                    showsImageNotes: showsImageNotes
                 )
                     .onDrag {
                         let payload = ImageDragPayload(operation: .move, imageID: image.id)
@@ -444,6 +448,7 @@ private struct PreviewImageCell: View {
     let imageScaleMode: ImageScaleMode
     let note: NoteSettings
     let noteFontSize: CGFloat
+    let showsImageNotes: Bool
 
     var body: some View {
         ZStack {
@@ -452,8 +457,8 @@ private struct PreviewImageCell: View {
 
             if let loadedImage = loadImage() {
                 GeometryReader { proxy in
-                    VStack(spacing: image.hasNote ? noteImageGap : 0) {
-                        if image.hasNote && note.placement == .top {
+                    VStack(spacing: shouldShowNote ? noteImageGap : 0) {
+                        if shouldShowNote && note.placement == .top {
                             noteText
                         }
 
@@ -488,7 +493,7 @@ private struct PreviewImageCell: View {
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                        if image.hasNote && note.placement == .bottom {
+                        if shouldShowNote && note.placement == .bottom {
                             noteText
                         }
                     }
@@ -509,6 +514,10 @@ private struct PreviewImageCell: View {
 
     private func loadImage() -> NSImage? {
         return NSImage(contentsOf: image.url)
+    }
+
+    private var shouldShowNote: Bool {
+        showsImageNotes && image.hasNote
     }
 
     private var noteImageGap: CGFloat {

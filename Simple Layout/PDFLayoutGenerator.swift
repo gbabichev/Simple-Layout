@@ -246,7 +246,7 @@ nonisolated enum PDFLayoutGenerator {
 
         return [
             .font: font(for: header),
-            .foregroundColor: NSColor.black,
+            .foregroundColor: NSColor.secondaryLabelColor,
             .paragraphStyle: paragraphStyle
         ]
     }

@@ -373,6 +373,7 @@ private struct PageThumbnailButton: View {
                 pageNumberPlacement: pageNumberPlacement,
                 header: header,
                 note: note,
+                showsImageNotes: false,
                 placeImage: { _, _ in },
                 removeImage: { _ in },
                 editNote: { _ in },
