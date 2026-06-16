@@ -161,3 +161,67 @@ struct ResetValueButton: View {
         .help(title)
     }
 }
+
+struct NumberedSlider: View {
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let step: Double
+    let suffix: String
+    let resetTitle: String
+    let reset: () -> Void
+
+    init(
+        value: Binding<Double>,
+        range: ClosedRange<Double>,
+        step: Double = 1,
+        suffix: String = "pt",
+        resetTitle: String,
+        reset: @escaping () -> Void
+    ) {
+        _value = value
+        self.range = range
+        self.step = step
+        self.suffix = suffix
+        self.resetTitle = resetTitle
+        self.reset = reset
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Slider(value: steppedValue, in: range)
+                .layoutPriority(0)
+
+            Text(valueText)
+                .monospacedDigit()
+                .lineLimit(1)
+                .frame(width: 48, alignment: .trailing)
+                .fixedSize(horizontal: true, vertical: false)
+                .layoutPriority(2)
+
+            ResetValueButton(title: resetTitle, action: reset)
+                .fixedSize()
+                .layoutPriority(1)
+        }
+    }
+
+    private var valueText: String {
+        "\(Int(value.rounded())) \(suffix)"
+    }
+
+    private var steppedValue: Binding<Double> {
+        Binding {
+            value
+        } set: { newValue in
+            value = snappedValue(for: newValue)
+        }
+    }
+
+    private func snappedValue(for value: Double) -> Double {
+        guard step > 0 else {
+            return min(max(value, range.lowerBound), range.upperBound)
+        }
+
+        let snapped = (value / step).rounded() * step
+        return min(max(snapped, range.lowerBound), range.upperBound)
+    }
+}

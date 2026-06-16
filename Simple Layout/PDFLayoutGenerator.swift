@@ -52,6 +52,10 @@ nonisolated struct PDFExportProgress: Equatable, Sendable {
 
 nonisolated enum PDFLayoutGenerator {
     private static let pageTextColor = NSColor(calibratedWhite: 0.45, alpha: 1)
+    private static let pageChromeInset: CGFloat = 18
+    private static let headerRuleGap: CGFloat = 4
+    private static let headerToContentGap: CGFloat = 8
+    private static let pageNumberToContentGap: CGFloat = 4
 
     static func export(
         imageSlots: [PDFImageSlot?],
@@ -148,9 +152,13 @@ nonisolated enum PDFLayoutGenerator {
         let pageMargin = max(settings.margin, 0)
         let contentWidth = pageRect.width - pageMargin * 2
         var gridTop = pageRect.maxY - pageMargin
+        let pageNumberBandHeight = settings.showsPageNumbers
+            ? pageChromeInset + settings.pageNumberFontSize + 4 + pageNumberToContentGap
+            : 0
+        let gridBottom = max(pageMargin, pageNumberBandHeight)
 
         if settings.header.hasText {
-            let headerHorizontalInset = min(max(pageMargin, 8), pageRect.width / 2)
+            let headerHorizontalInset = min(pageChromeInset, pageRect.width / 2)
             let headerContentWidth = max(pageRect.width - headerHorizontalInset * 2, 1)
             let attributes = headerAttributes(for: settings.header)
             let measuredHeight = measuredHeaderHeight(
@@ -159,13 +167,12 @@ nonisolated enum PDFLayoutGenerator {
                 minimumHeight: 0,
                 attributes: attributes
             )
-            let topInset = min(max(pageMargin * 0.25, 8), 18)
-            let headerRuleGap: CGFloat = 4
-            let ruleToGridGap: CGFloat = settings.header.showsRule ? 2 : 0
+            let topInset = min(pageChromeInset, pageRect.height / 2)
+            let ruleGap = settings.header.showsRule ? headerRuleGap : 0
             let requiredTopBand = topInset
                 + measuredHeight
-                + headerRuleGap
-                + ruleToGridGap
+                + ruleGap
+                + headerToContentGap
             gridTop = min(gridTop, pageRect.maxY - requiredTopBand)
 
             let headerY = pageRect.maxY - topInset - measuredHeight
@@ -187,9 +194,9 @@ nonisolated enum PDFLayoutGenerator {
 
         let gridRect = CGRect(
             x: pageMargin,
-            y: pageMargin,
+            y: gridBottom,
             width: contentWidth,
-            height: gridTop - pageMargin
+            height: gridTop - gridBottom
         )
 
         guard gridRect.width > 0, gridRect.height > 0 else {
@@ -346,9 +353,9 @@ nonisolated enum PDFLayoutGenerator {
             ]
         )
         let drawRect = CGRect(
-            x: settings.margin,
-            y: settings.margin / 2,
-            width: pageRect.width - settings.margin * 2,
+            x: pageChromeInset,
+            y: pageChromeInset,
+            width: max(pageRect.width - pageChromeInset * 2, 1),
             height: settings.pageNumberFontSize + 4
         )
 

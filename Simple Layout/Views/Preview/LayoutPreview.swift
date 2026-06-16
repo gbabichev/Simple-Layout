@@ -57,6 +57,24 @@ struct LayoutPreview: View {
         max(cellSpacing * previewScale, 0)
     }
 
+    private var pageChromeInset: CGFloat {
+        18 * previewScale
+    }
+
+    private var headerToContentGap: CGFloat {
+        max(8 * previewScale, 1)
+    }
+
+    private var pageNumberToContentGap: CGFloat {
+        max(4 * previewScale, 1)
+    }
+
+    private var pageNumberBandHeight: CGFloat {
+        guard showsPageNumber else { return 0 }
+
+        return pageChromeInset + pageNumberPreviewFontSize + pageNumberToContentGap
+    }
+
     private var pageTextColor: Color {
         Color(red: 0.45, green: 0.45, blue: 0.45)
     }
@@ -130,8 +148,8 @@ struct LayoutPreview: View {
                     .font(.system(size: pageNumberPreviewFontSize, weight: .regular))
                     .foregroundStyle(pageTextColor)
                     .monospacedDigit()
-                    .padding(.horizontal, max(pageMargin * previewScale, 0))
-                    .padding(.bottom, max(pageMargin * previewScale / 2, 0))
+                    .padding(.horizontal, pageChromeInset)
+                    .padding(.bottom, pageChromeInset)
             }
         }
         .aspectRatio(previewAspectRatio, contentMode: .fit)
@@ -142,21 +160,21 @@ struct LayoutPreview: View {
         let margin = max(pageMargin * previewScale, 0)
         let contentWidth = max(size.width - margin * 2, 1)
         var gridTop = margin
+        let gridBottom = max(margin, pageNumberBandHeight)
         var headerRect: CGRect?
         var headerRuleY: CGFloat?
 
         if header.hasText {
             let headerHeight = estimatedHeaderHeight()
-            let topInset = min(max(margin * 0.25, 8 * previewScale), 18 * previewScale)
-            let headerRuleGap = max(4 * previewScale, 2)
-            let ruleToGridGap = header.showsRule ? max(2 * previewScale, 0.5) : 0
+            let topInset = min(pageChromeInset, size.height / 2)
+            let headerRuleGap = header.showsRule ? max(4 * previewScale, 0.5) : 0
             let requiredTopBand = topInset
                 + headerHeight
                 + headerRuleGap
-                + ruleToGridGap
+                + headerToContentGap
             gridTop = max(gridTop, requiredTopBand)
 
-            let headerHorizontalInset = min(max(margin, 8 * previewScale), size.width / 2)
+            let headerHorizontalInset = min(pageChromeInset, size.width / 2)
             let headerWidth = max(size.width - headerHorizontalInset * 2, 1)
             let rect = CGRect(
                 x: headerHorizontalInset,
@@ -174,7 +192,7 @@ struct LayoutPreview: View {
             x: margin,
             y: gridTop,
             width: contentWidth,
-            height: max(size.height - gridTop - margin, 1)
+            height: max(size.height - gridTop - gridBottom, 1)
         )
         let columns = max(dimensions.columns, 1)
         let rows = max(dimensions.rows, 1)

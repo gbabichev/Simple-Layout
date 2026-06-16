@@ -54,30 +54,22 @@ struct LayoutControls: View {
             }
 
             SettingsRow("Margins", subtitle: "Space between the page edge and content.") {
-                HStack(spacing: 10) {
-                    Slider(value: $pageMargin, in: 0...108, step: 1)
-                        .layoutPriority(1)
-
-                    Text("\(Int(pageMargin)) pt")
-                        .monospacedDigit()
-
-                    ResetValueButton(title: "Reset margins") {
-                        pageMargin = LayoutDefaults.pageMargin
-                    }
+                NumberedSlider(
+                    value: $pageMargin,
+                    range: 0...108,
+                    resetTitle: "Reset margins"
+                ) {
+                    pageMargin = LayoutDefaults.pageMargin
                 }
             }
 
             SettingsRow("Padding", subtitle: "Space between image tiles.") {
-                HStack(spacing: 10) {
-                    Slider(value: $imageTilePadding, in: 0...36, step: 1)
-                        .layoutPriority(1)
-
-                    Text("\(Int(imageTilePadding)) pt")
-                        .monospacedDigit()
-
-                    ResetValueButton(title: "Reset padding") {
-                        imageTilePadding = LayoutDefaults.imageTilePadding
-                    }
+                NumberedSlider(
+                    value: $imageTilePadding,
+                    range: 0...36,
+                    resetTitle: "Reset padding"
+                ) {
+                    imageTilePadding = LayoutDefaults.imageTilePadding
                 }
             }
         }

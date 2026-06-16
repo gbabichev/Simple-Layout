@@ -78,16 +78,12 @@ struct NoteControls: View {
                     }
 
                     ControlRow("Size") {
-                        HStack(spacing: 10) {
-                            Slider(value: $noteFontSize, in: 6...36, step: 1)
-                                .layoutPriority(1)
-
-                            Text("\(Int(noteFontSize)) pt")
-                                .monospacedDigit()
-
-                            ResetValueButton(title: "Reset note font size") {
-                                noteFontSize = LayoutDefaults.noteFontSize
-                            }
+                        NumberedSlider(
+                            value: $noteFontSize,
+                            range: 6...36,
+                            resetTitle: "Reset note font size"
+                        ) {
+                            noteFontSize = LayoutDefaults.noteFontSize
                         }
                     }
                 }

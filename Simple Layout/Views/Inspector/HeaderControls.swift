@@ -40,16 +40,12 @@ struct HeaderControls: View {
                     }
 
                     ControlRow("Size") {
-                        HStack(spacing: 10) {
-                            Slider(value: $headerFontSize, in: 8...72, step: 1)
-                                .layoutPriority(1)
-
-                            Text("\(Int(headerFontSize)) pt")
-                                .monospacedDigit()
-
-                            ResetValueButton(title: "Reset header font size") {
-                                headerFontSize = LayoutDefaults.headerFontSize
-                            }
+                        NumberedSlider(
+                            value: $headerFontSize,
+                            range: 8...72,
+                            resetTitle: "Reset header font size"
+                        ) {
+                            headerFontSize = LayoutDefaults.headerFontSize
                         }
                     }
                 }
