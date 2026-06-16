@@ -51,6 +51,8 @@ nonisolated struct PDFExportProgress: Equatable, Sendable {
 }
 
 nonisolated enum PDFLayoutGenerator {
+    private static let pageTextColor = NSColor(calibratedWhite: 0.45, alpha: 1)
+
     static func export(
         imageSlots: [PDFImageSlot?],
         settings: PDFExportSettings,
@@ -246,7 +248,7 @@ nonisolated enum PDFLayoutGenerator {
 
         return [
             .font: font(for: header),
-            .foregroundColor: NSColor.secondaryLabelColor,
+            .foregroundColor: pageTextColor,
             .paragraphStyle: paragraphStyle
         ]
     }
@@ -339,7 +341,7 @@ nonisolated enum PDFLayoutGenerator {
             string: "\(pageNumber)",
             attributes: [
                 .font: NSFont.systemFont(ofSize: settings.pageNumberFontSize, weight: .regular),
-                .foregroundColor: NSColor.secondaryLabelColor,
+                .foregroundColor: pageTextColor,
                 .paragraphStyle: paragraphStyle
             ]
         )

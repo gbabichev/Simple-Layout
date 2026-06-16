@@ -57,6 +57,10 @@ struct LayoutPreview: View {
         max(cellSpacing * previewScale, 0)
     }
 
+    private var pageTextColor: Color {
+        Color(red: 0.45, green: 0.45, blue: 0.45)
+    }
+
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 8)
@@ -78,7 +82,7 @@ struct LayoutPreview: View {
                                 weight: header.fontWeight.swiftUIFontWeight,
                                 design: header.fontFamily.swiftUIFontDesign
                             ))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(pageTextColor)
                             .multilineTextAlignment(header.alignment.swiftUITextAlignment)
                             .lineLimit(4)
                             .frame(
@@ -124,7 +128,7 @@ struct LayoutPreview: View {
             if showsPageNumber {
                 Text("\(pageNumber)")
                     .font(.system(size: pageNumberPreviewFontSize, weight: .regular))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(pageTextColor)
                     .monospacedDigit()
                     .padding(.horizontal, max(pageMargin * previewScale, 0))
                     .padding(.bottom, max(pageMargin * previewScale / 2, 0))
