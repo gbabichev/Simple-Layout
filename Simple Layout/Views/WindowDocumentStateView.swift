@@ -184,6 +184,10 @@ final class SimpleLayoutTerminationCoordinator {
         entries.removeValue(forKey: ObjectIdentifier(window))
     }
 
+    var hasDirtyDocumentWindow: Bool {
+        !currentDirtyEntries().isEmpty
+    }
+
     func applicationShouldTerminate(_ application: NSApplication) -> NSApplication.TerminateReply {
         let dirtyEntries = currentDirtyEntries()
         guard !dirtyEntries.isEmpty else { return .terminateNow }

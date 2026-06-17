@@ -43,6 +43,14 @@ final class ProjectOpenCoordinator: ObservableObject {
         }
     }
 
+    func queueExternalProjectURLs(_ urls: [URL]) {
+        let presentation: ProjectOpenPresentation = SimpleLayoutTerminationCoordinator.shared.hasDirtyDocumentWindow
+            ? .newWindow(excludingWindowNumbers: [])
+            : .automatic
+
+        queueProjectURLs(urls, presentation: presentation)
+    }
+
     func hasPendingProjectURLs() -> Bool {
         !pendingProjectOpens.isEmpty
     }
@@ -159,16 +167,16 @@ enum SimpleLayoutWindowRouter {
 @MainActor
 final class SimpleLayoutAppDelegate: NSObject, NSApplicationDelegate {
     func application(_ application: NSApplication, open urls: [URL]) {
-        ProjectOpenCoordinator.shared.queueProjectURLs(urls)
+        ProjectOpenCoordinator.shared.queueExternalProjectURLs(urls)
     }
 
     func application(_ sender: NSApplication, openFile filename: String) -> Bool {
-        ProjectOpenCoordinator.shared.queueProjectURLs([URL(fileURLWithPath: filename)])
+        ProjectOpenCoordinator.shared.queueExternalProjectURLs([URL(fileURLWithPath: filename)])
         return true
     }
 
     func application(_ sender: NSApplication, openFiles filenames: [String]) {
-        ProjectOpenCoordinator.shared.queueProjectURLs(
+        ProjectOpenCoordinator.shared.queueExternalProjectURLs(
             filenames.map { URL(fileURLWithPath: $0) }
         )
         sender.reply(toOpenOrPrint: .success)

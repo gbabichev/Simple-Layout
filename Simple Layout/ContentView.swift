@@ -557,7 +557,7 @@ struct ContentView: View {
             openPendingProjectURLIfNeeded()
         }
         .onOpenURL { url in
-            projectOpenCoordinator.queueProjectURLs([url])
+            projectOpenCoordinator.queueExternalProjectURLs([url])
         }
         .onReceive(projectOpenCoordinator.$pendingRequestID) { _ in
             openPendingProjectURLIfNeeded()
