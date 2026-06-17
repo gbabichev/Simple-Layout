@@ -38,7 +38,10 @@ struct Simple_LayoutApp: App {
     private func openWindowForPendingProjectIfNeeded() {
         guard projectOpenCoordinator.hasPendingProjectURLs() else { return }
 
-        if SimpleLayoutWindowRouter.hasReusableMainWindow {
+        if projectOpenCoordinator.shouldOpenNewWindowForPendingProject {
+            NSApp.activate(ignoringOtherApps: true)
+            openWindow(id: "main")
+        } else if SimpleLayoutWindowRouter.hasReusableMainWindow {
             SimpleLayoutWindowRouter.bringReusableMainWindowToFront()
         } else {
             NSApp.activate(ignoringOtherApps: true)

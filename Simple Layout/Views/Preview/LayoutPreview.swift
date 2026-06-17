@@ -8,6 +8,9 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+private let externalImageDropTypes: [UTType] = [.fileURL, .url]
+private let gridSlotDropTypes: [UTType] = [.text, .fileURL, .url]
+
 struct LayoutPreview: View {
     let dimensions: GridDimensions
     let pageSize: CGSize
@@ -24,12 +27,15 @@ struct LayoutPreview: View {
     let note: NoteSettings
     var showsImageNotes = true
     let placeImage: (ImageDragPayload, Int) -> Void
+    let importDroppedImages: ([URL], Int?) -> Void
     let removeImage: (Int) -> Void
     let editNote: (Int) -> Void
     let editCrop: (Int) -> Void
     let rotateImage: (Int) -> Void
     let previewWidth: CGFloat
     var shadowStyle: LayoutPreviewShadowStyle = .standard
+
+    @State private var isExternalDropTargeted = false
 
     private var previewAspectRatio: CGFloat {
         guard pageSize.height > 0 else { return 8.5 / 11.0 }
@@ -129,6 +135,7 @@ struct LayoutPreview: View {
                             noteFontSize: notePreviewFontSize,
                             showsImageNotes: showsImageNotes,
                             placeImage: placeImage,
+                            importDroppedImages: importDroppedImages,
                             removeImage: removeImage,
                             editNote: editNote,
                             editCrop: editCrop,
@@ -154,6 +161,20 @@ struct LayoutPreview: View {
         }
         .aspectRatio(previewAspectRatio, contentMode: .fit)
         .frame(width: previewWidth)
+        .overlay {
+            if isExternalDropTargeted {
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(Color.accentColor, lineWidth: 2)
+            }
+        }
+        .onDrop(
+            of: externalImageDropTypes,
+            delegate: ExternalImageDropDelegate(isTargeted: $isExternalDropTargeted) { providers, location in
+                loadDroppedFileURLs(from: providers) { urls in
+                    importDroppedImages(urls, destinationIndex(forDropAt: location))
+                }
+            }
+        )
     }
 
     private func previewLayout(in size: CGSize) -> PreviewPageLayout {
@@ -230,6 +251,25 @@ struct LayoutPreview: View {
             height: layout.cellHeight
         )
     }
+
+    private func destinationIndex(forDropAt location: CGPoint) -> Int? {
+        let aspectRatio = max(previewAspectRatio, 0.001)
+        let previewSize = CGSize(width: previewWidth, height: previewWidth / aspectRatio)
+        let layout = previewLayout(in: previewSize)
+
+        guard layout.gridRect.contains(location) else {
+            return nil
+        }
+
+        let relativeX = max(location.x - layout.gridRect.minX, 0)
+        let relativeY = max(location.y - layout.gridRect.minY, 0)
+        let columnStride = layout.cellWidth + layout.cellSpacing
+        let rowStride = layout.cellHeight + layout.cellSpacing
+        let column = min(max(Int(relativeX / max(columnStride, 1)), 0), max(layout.columns - 1, 0))
+        let row = min(max(Int(relativeY / max(rowStride, 1)), 0), max(dimensions.rows - 1, 0))
+
+        return pageStartIndex + row * layout.columns + column
+    }
 }
 
 enum LayoutPreviewShadowStyle {
@@ -282,6 +322,7 @@ private struct PreviewGridSlot: View {
     let noteFontSize: CGFloat
     let showsImageNotes: Bool
     let placeImage: (ImageDragPayload, Int) -> Void
+    let importDroppedImages: ([URL], Int?) -> Void
     let removeImage: (Int) -> Void
     let editNote: (Int) -> Void
     let editCrop: (Int) -> Void
@@ -347,7 +388,7 @@ private struct PreviewGridSlot: View {
                 imageActionItems
             }
         }
-        .onDrop(of: [.text], isTargeted: $isDropTargeted) { providers in
+        .onDrop(of: gridSlotDropTypes, isTargeted: $isDropTargeted) { providers in
             handleDrop(providers)
         }
     }
@@ -446,23 +487,178 @@ private struct PreviewGridSlot: View {
     }
 
     private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
-        guard let provider = providers.first(where: { $0.canLoadObject(ofClass: NSString.self) }) else {
-            return false
+        if loadDroppedFileURLs(from: providers, completion: { urls in
+            importDroppedImages(urls, destinationIndex)
+        }) {
+            return true
         }
 
-        provider.loadObject(ofClass: NSString.self) { object, _ in
-            guard
-                let item = object as? NSString,
-                let payload = ImageDragPayload(stringValue: item as String)
-            else { return }
+        if let provider = providers.first(where: { $0.canLoadObject(ofClass: NSString.self) }) {
+            provider.loadObject(ofClass: NSString.self) { object, _ in
+                guard
+                    let item = object as? NSString,
+                    let payload = ImageDragPayload(stringValue: item as String)
+                else { return }
 
-            DispatchQueue.main.async {
-                placeImage(payload, destinationIndex)
+                DispatchQueue.main.async {
+                    placeImage(payload, destinationIndex)
+                }
+            }
+
+            return true
+        }
+
+        return false
+    }
+}
+
+private struct ExternalImageDropDelegate: DropDelegate {
+    @Binding var isTargeted: Bool
+    let perform: ([NSItemProvider], CGPoint) -> Bool
+
+    func validateDrop(info: DropInfo) -> Bool {
+        info.hasItemsConforming(to: externalImageDropTypes)
+    }
+
+    func dropEntered(info: DropInfo) {
+        isTargeted = true
+    }
+
+    func dropExited(info: DropInfo) {
+        isTargeted = false
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        isTargeted = false
+        let providers = info.itemProviders(for: externalImageDropTypes)
+        return perform(providers, info.location)
+    }
+}
+
+private func loadDroppedFileURLs(
+    from providers: [NSItemProvider],
+    completion: @escaping @Sendable @MainActor ([URL]) -> Void
+) -> Bool {
+    let fileURLProviders = providers.filter(canLoadDroppedFileURL)
+    guard !fileURLProviders.isEmpty else { return false }
+
+    let accumulator = DroppedFileURLAccumulator(
+        expectedCount: fileURLProviders.count,
+        completion: completion
+    )
+
+    for provider in fileURLProviders {
+        loadDroppedFileURL(from: provider) { url in
+            Task {
+                await accumulator.record(url)
             }
         }
-
-        return true
     }
+
+    return true
+}
+
+private actor DroppedFileURLAccumulator {
+    private var remainingCount: Int
+    private var urls: [URL] = []
+    private let completion: @Sendable @MainActor ([URL]) -> Void
+
+    init(
+        expectedCount: Int,
+        completion: @escaping @Sendable @MainActor ([URL]) -> Void
+    ) {
+        remainingCount = expectedCount
+        self.completion = completion
+    }
+
+    func record(_ url: URL?) async {
+        if let url {
+            urls.append(url)
+        }
+
+        remainingCount -= 1
+        guard remainingCount == 0 else { return }
+
+        let completedURLs = urls
+        await MainActor.run {
+            completion(completedURLs)
+        }
+    }
+}
+
+private nonisolated func canLoadDroppedFileURL(_ provider: NSItemProvider) -> Bool {
+    provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier)
+        || provider.hasItemConformingToTypeIdentifier(UTType.url.identifier)
+        || provider.canLoadObject(ofClass: NSURL.self)
+}
+
+private nonisolated func loadDroppedFileURL(
+    from provider: NSItemProvider,
+    completion: @escaping @Sendable (URL?) -> Void
+) {
+    if provider.canLoadObject(ofClass: NSURL.self) {
+        loadDroppedNSURL(from: provider, completion: completion)
+        return
+    }
+
+    let preferredTypeIdentifier = [
+        UTType.fileURL.identifier,
+        UTType.url.identifier
+    ].first { provider.hasItemConformingToTypeIdentifier($0) }
+
+    if let preferredTypeIdentifier {
+        provider.loadItem(forTypeIdentifier: preferredTypeIdentifier, options: nil) { item, _ in
+            completion(droppedFileURL(from: item))
+        }
+        return
+    }
+
+    completion(nil)
+}
+
+private nonisolated func loadDroppedNSURL(
+    from provider: NSItemProvider,
+    completion: @escaping @Sendable (URL?) -> Void
+) {
+    guard provider.canLoadObject(ofClass: NSURL.self) else {
+        completion(nil)
+        return
+    }
+
+    provider.loadObject(ofClass: NSURL.self) { object, _ in
+        completion(droppedFileURL(from: object))
+    }
+}
+
+private nonisolated func droppedFileURL(from item: Any?) -> URL? {
+    if let url = item as? URL {
+        return url
+    }
+
+    if let url = item as? NSURL {
+        return url as URL
+    }
+
+    if let data = item as? Data {
+        if let url = URL(dataRepresentation: data, relativeTo: nil) {
+            return url
+        }
+
+        if let string = String(data: data, encoding: .utf8) {
+            return droppedFileURL(from: string)
+        }
+    }
+
+    if let string = item as? String {
+        let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let url = URL(string: trimmed) {
+            return url
+        }
+
+        return URL(fileURLWithPath: trimmed)
+    }
+
+    return nil
 }
 
 private struct PreviewImageCell: View {

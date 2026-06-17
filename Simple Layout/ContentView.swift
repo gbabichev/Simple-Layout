@@ -458,7 +458,7 @@ struct ContentView: View {
             switch result {
             case .success(let urls):
                 guard let projectURL = urls.first else { return }
-                openProject(at: projectURL)
+                openSelectedProject(at: projectURL)
             case .failure(let error):
                 alert = AppAlert(
                     title: "Open Project Failed",
@@ -614,6 +614,7 @@ struct ContentView: View {
             imageCount: placedImageCount,
             pageStartIndex: activePreviewPageStartIndex,
             placeImage: placeImage,
+            importDroppedImages: importDroppedImages,
             removeImage: removeImage,
             editNote: editNote,
             editCrop: editCrop,
@@ -700,25 +701,7 @@ struct ContentView: View {
         let newImages = sortedImageImportURLs(panel.urls).map { ImageFile(url: $0) }
         guard !newImages.isEmpty else { return }
 
-        performUndoableLayoutChange(newImages.count == 1 ? "Add Image" : "Add Images") {
-            let shouldPlaceImportedImages = placedImageCount == 0 && imageLibrary.isEmpty
-            appendImagesToLibrary(newImages)
-
-            if placedImageCount == 0 {
-                minimumVisibleSlotCount = 0
-            }
-
-            if shouldPlaceImportedImages {
-                switch arrangementMode {
-                case .auto:
-                    imageSlots.append(contentsOf: newImages.map { Optional.some($0) })
-                    compactImageSlots()
-                case .free:
-                    newImages.forEach(placeNewImageInNextAvailableSlot)
-                }
-            }
-            previewPageIndex = activePreviewPageIndex
-        }
+        addImportedImages(newImages, destination: nil, placesWhenLibraryHasImages: false)
     }
 
     private func sortedImageImportURLs(_ urls: [URL]) -> [URL] {
@@ -730,6 +713,90 @@ struct ContentView: View {
 
             return lhs.standardizedFileURL.path.localizedStandardCompare(rhs.standardizedFileURL.path) == .orderedAscending
         }
+    }
+
+    private func importDroppedImages(_ urls: [URL], destination: Int?) {
+        let imageURLs = supportedImageImportURLs(from: urls)
+        guard !imageURLs.isEmpty else { return }
+
+        let newImages = imageURLs.map { ImageFile(url: $0) }
+        addImportedImages(newImages, destination: destination, placesWhenLibraryHasImages: true)
+    }
+
+    private func supportedImageImportURLs(from urls: [URL]) -> [URL] {
+        sortedImageImportURLs(urls)
+            .map(\.standardizedFileURL)
+            .filter(isSupportedImageImportURL)
+    }
+
+    private func isSupportedImageImportURL(_ url: URL) -> Bool {
+        guard url.isFileURL else { return false }
+
+        if let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .image) {
+            return true
+        }
+
+        return NSImage(contentsOf: url) != nil
+    }
+
+    private func addImportedImages(
+        _ newImages: [ImageFile],
+        destination: Int?,
+        placesWhenLibraryHasImages: Bool
+    ) {
+        guard !newImages.isEmpty else { return }
+
+        performUndoableLayoutChange(newImages.count == 1 ? "Add Image" : "Add Images") {
+            let shouldPlaceImportedImages = placesWhenLibraryHasImages
+                || destination != nil
+                || (placedImageCount == 0 && imageLibrary.isEmpty)
+
+            appendImagesToLibrary(newImages)
+
+            if placedImageCount == 0 {
+                minimumVisibleSlotCount = 0
+            }
+
+            if shouldPlaceImportedImages {
+                placeImportedImages(newImages, destination: destination)
+            }
+
+            previewPageIndex = activePreviewPageIndex
+        }
+    }
+
+    private func placeImportedImages(_ images: [ImageFile], destination: Int?) {
+        switch arrangementMode {
+        case .auto:
+            var packedImages = placedImages
+            let insertionIndex = min(max(destination ?? packedImages.count, 0), packedImages.count)
+            packedImages.insert(contentsOf: images, at: insertionIndex)
+            imageSlots = packedImages.map { Optional.some($0) }
+        case .free:
+            if let destination {
+                placeImportedImagesInFreeArrangement(images, startingAt: destination)
+            } else {
+                images.forEach(placeNewImageInNextAvailableSlot)
+            }
+        }
+    }
+
+    private func placeImportedImagesInFreeArrangement(_ images: [ImageFile], startingAt destination: Int) {
+        var insertionIndex = max(destination, 0)
+
+        for image in images {
+            ensureSlotExists(insertionIndex)
+
+            if imageSlots[insertionIndex] == nil {
+                imageSlots[insertionIndex] = image
+            } else {
+                imageSlots.insert(image, at: insertionIndex)
+            }
+
+            insertionIndex += 1
+        }
+
+        minimumVisibleSlotCount = max(minimumVisibleSlotCount, imageSlots.count)
     }
 
     private func clearImages() {
@@ -1271,7 +1338,13 @@ struct ContentView: View {
             return
         }
 
-        guard let projectURL = projectOpenCoordinator.consumeNextProjectURL() else { return }
+        guard let projectURL = projectOpenCoordinator.consumeNextProjectURL(
+            for: hostWindow,
+            isDocumentDirty: isDocumentDirty
+        ) else {
+            schedulePendingProjectOpenRetryIfNeeded()
+            return
+        }
         pendingProjectOpenRetryTask?.cancel()
         pendingProjectOpenRetryTask = nil
         openProject(at: projectURL)
@@ -1335,6 +1408,18 @@ struct ContentView: View {
                 message: error.localizedDescription
             )
         }
+    }
+
+    private func openSelectedProject(at url: URL) {
+        guard isDocumentDirty else {
+            openProject(at: url)
+            return
+        }
+
+        projectOpenCoordinator.queueProjectURLs(
+            [url],
+            presentation: .newWindow(excludingWindowNumbers: Set([hostWindow?.windowNumber].compactMap(\.self)))
+        )
     }
 
     private func saveProject() {

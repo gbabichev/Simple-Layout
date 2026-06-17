@@ -26,6 +26,7 @@ struct PreviewColumn: View {
     let imageCount: Int
     let pageStartIndex: Int
     let placeImage: (ImageDragPayload, Int) -> Void
+    let importDroppedImages: ([URL], Int?) -> Void
     let removeImage: (Int) -> Void
     let editNote: (Int) -> Void
     let editCrop: (Int) -> Void
@@ -204,6 +205,7 @@ struct PreviewColumn: View {
             header: header,
             note: note,
             placeImage: placeImage,
+            importDroppedImages: importDroppedImages,
             removeImage: removeImage,
             editNote: editNote,
             editCrop: editCrop,
@@ -375,6 +377,7 @@ private struct PageThumbnailButton: View {
                 note: note,
                 showsImageNotes: false,
                 placeImage: { _, _ in },
+                importDroppedImages: { _, _ in },
                 removeImage: { _ in },
                 editNote: { _ in },
                 editCrop: { _ in },

@@ -14,20 +14,28 @@ final class ProjectOpenCoordinator: ObservableObject {
     static let shared = ProjectOpenCoordinator()
 
     @Published private(set) var pendingRequestID = UUID()
-    private var pendingProjectURLs: [URL] = []
+    private var pendingProjectOpens: [PendingProjectOpen] = []
 
     private init() {}
 
-    func queueProjectURLs(_ urls: [URL]) {
+    func queueProjectURLs(
+        _ urls: [URL],
+        presentation: ProjectOpenPresentation = .automatic
+    ) {
         let projectURLs = urls.filter { url in
             url.pathExtension.lowercased() == "simplelayout" || url.pathExtension.lowercased() == "json"
         }
         guard !projectURLs.isEmpty else { return }
 
-        pendingProjectURLs.append(contentsOf: projectURLs)
+        let presentation = presentation.excludingWindowNumbers(SimpleLayoutWindowRouter.reusableMainWindowNumbers)
+        pendingProjectOpens.append(
+            contentsOf: projectURLs.map { PendingProjectOpen(url: $0, presentation: presentation) }
+        )
         pendingRequestID = UUID()
 
-        if SimpleLayoutWindowRouter.hasReusableMainWindow {
+        if shouldOpenNewWindowForPendingProject {
+            NSApp.activate(ignoringOtherApps: true)
+        } else if SimpleLayoutWindowRouter.hasReusableMainWindow {
             SimpleLayoutWindowRouter.bringReusableMainWindowToFront()
         } else {
             NSApp.activate(ignoringOtherApps: true)
@@ -36,14 +44,27 @@ final class ProjectOpenCoordinator: ObservableObject {
     }
 
     func hasPendingProjectURLs() -> Bool {
-        !pendingProjectURLs.isEmpty
+        !pendingProjectOpens.isEmpty
     }
 
-    func consumeNextProjectURL() -> URL? {
-        guard !pendingProjectURLs.isEmpty else { return nil }
+    var shouldOpenNewWindowForPendingProject: Bool {
+        pendingProjectOpens.first?.presentation.requiresNewWindow == true
+    }
 
-        SimpleLayoutWindowRouter.bringReusableMainWindowToFront()
-        return pendingProjectURLs.removeFirst()
+    func consumeNextProjectURL(for window: NSWindow?, isDocumentDirty: Bool) -> URL? {
+        guard let pendingOpen = pendingProjectOpens.first else { return nil }
+        if !pendingOpen.canBeConsumed(by: window, isDocumentDirty: isDocumentDirty) {
+            return nil
+        }
+
+        pendingProjectOpens.removeFirst()
+        if pendingOpen.presentation == .automatic {
+            SimpleLayoutWindowRouter.bringReusableMainWindowToFront()
+        } else {
+            NSApp.activate(ignoringOtherApps: true)
+            window?.makeKeyAndOrderFront(nil)
+        }
+        return pendingOpen.url
     }
 
     private func republishRequestAfterLaunchSettlesIfNeeded() {
@@ -53,6 +74,46 @@ final class ProjectOpenCoordinator: ObservableObject {
             guard hasPendingProjectURLs(), !SimpleLayoutWindowRouter.hasReusableMainWindow else { return }
 
             pendingRequestID = UUID()
+        }
+    }
+}
+
+enum ProjectOpenPresentation: Equatable {
+    case automatic
+    case newWindow(excludingWindowNumbers: Set<Int>)
+
+    var requiresNewWindow: Bool {
+        switch self {
+        case .automatic:
+            false
+        case .newWindow:
+            true
+        }
+    }
+
+    func excludingWindowNumbers(_ windowNumbers: Set<Int>) -> ProjectOpenPresentation {
+        switch self {
+        case .automatic:
+            return self
+        case .newWindow(let excludedWindowNumbers):
+            return .newWindow(excludingWindowNumbers: excludedWindowNumbers.union(windowNumbers))
+        }
+    }
+}
+
+private struct PendingProjectOpen {
+    let url: URL
+    let presentation: ProjectOpenPresentation
+
+    func canBeConsumed(by window: NSWindow?, isDocumentDirty: Bool) -> Bool {
+        switch presentation {
+        case .automatic:
+            return true
+        case .newWindow(let excludedWindowNumbers):
+            guard !isDocumentDirty else { return false }
+            guard let window else { return true }
+
+            return !excludedWindowNumbers.contains(window.windowNumber)
         }
     }
 }
@@ -78,7 +139,15 @@ enum SimpleLayoutWindowRouter {
     }
 
     private static var reusableMainWindow: NSWindow? {
-        NSApp.windows.first { window in
+        reusableMainWindows.first
+    }
+
+    static var reusableMainWindowNumbers: Set<Int> {
+        Set(reusableMainWindows.map(\.windowNumber))
+    }
+
+    private static var reusableMainWindows: [NSWindow] {
+        NSApp.windows.filter { window in
             window.canBecomeMain
                 && !window.isSheet
                 && !(window is NSPanel)
