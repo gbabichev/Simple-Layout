@@ -9,7 +9,9 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 private let externalImageDropTypes: [UTType] = [.fileURL, .url]
-private let gridSlotDropTypes: [UTType] = [.text, .fileURL, .url]
+private let internalImageDropTypes: [UTType] = [.simpleLayoutImageDrag]
+private let gridSlotDropTypes = internalImageDropTypes + externalImageDropTypes
+private let pageDropTypes = internalImageDropTypes + externalImageDropTypes
 
 struct LayoutPreview: View {
     let dimensions: GridDimensions
@@ -25,6 +27,7 @@ struct LayoutPreview: View {
     let pageNumberPlacement: PageNumberPlacement
     let header: HeaderSettings
     let note: NoteSettings
+    var arrangementMode: ImageArrangementMode = .auto
     var showsImageNotes = true
     let placeImage: (ImageDragPayload, Int) -> Void
     let importDroppedImages: ([URL], Int?) -> Void
@@ -134,6 +137,7 @@ struct LayoutPreview: View {
                             note: note,
                             noteFontSize: notePreviewFontSize,
                             showsImageNotes: showsImageNotes,
+                            usesCellDropTarget: arrangementMode == .free,
                             placeImage: placeImage,
                             importDroppedImages: importDroppedImages,
                             removeImage: removeImage,
@@ -168,10 +172,20 @@ struct LayoutPreview: View {
             }
         }
         .onDrop(
-            of: externalImageDropTypes,
-            delegate: ExternalImageDropDelegate(isTargeted: $isExternalDropTargeted) { providers, location in
-                loadDroppedFileURLs(from: providers) { urls in
-                    importDroppedImages(urls, destinationIndex(forDropAt: location))
+            of: pageDropTypes,
+            delegate: PageDropDelegate(isTargeted: $isExternalDropTargeted) { providers, location in
+                if let provider = providers.first(where: canLoadImageDragPayload) {
+                    loadImageDragPayload(from: provider) { payload in
+                        guard let payload else { return }
+                        placeImage(payload, destinationIndex(forDropAt: location) ?? pageStartIndex)
+                    }
+
+                    return true
+                }
+
+                return loadDroppedFileURLs(from: providers) { urls in
+                    let destination = arrangementMode == .auto ? nil : destinationIndex(forDropAt: location)
+                    importDroppedImages(urls, destination)
                 }
             }
         )
@@ -321,6 +335,7 @@ private struct PreviewGridSlot: View {
     let note: NoteSettings
     let noteFontSize: CGFloat
     let showsImageNotes: Bool
+    let usesCellDropTarget: Bool
     let placeImage: (ImageDragPayload, Int) -> Void
     let importDroppedImages: ([URL], Int?) -> Void
     let removeImage: (Int) -> Void
@@ -331,7 +346,19 @@ private struct PreviewGridSlot: View {
     @State private var isDropTargeted = false
     @State private var isHovered = false
 
+    @ViewBuilder
     var body: some View {
+        if usesCellDropTarget {
+            slotContent
+                .onDrop(of: gridSlotDropTypes, isTargeted: $isDropTargeted) { providers in
+                    handleDrop(providers)
+                }
+        } else {
+            slotContent
+        }
+    }
+
+    private var slotContent: some View {
         ZStack {
             if let image {
                 PreviewImageCell(
@@ -343,7 +370,7 @@ private struct PreviewGridSlot: View {
                 )
                     .onDrag {
                         let payload = ImageDragPayload(operation: .move, imageID: image.id)
-                        return NSItemProvider(object: payload.stringValue as NSString)
+                        return payload.itemProvider
                     }
             } else {
                 RoundedRectangle(cornerRadius: 4)
@@ -387,9 +414,6 @@ private struct PreviewGridSlot: View {
             if image != nil {
                 imageActionItems
             }
-        }
-        .onDrop(of: gridSlotDropTypes, isTargeted: $isDropTargeted) { providers in
-            handleDrop(providers)
         }
     }
 
@@ -487,24 +511,18 @@ private struct PreviewGridSlot: View {
     }
 
     private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
-        if loadDroppedFileURLs(from: providers, completion: { urls in
-            importDroppedImages(urls, destinationIndex)
-        }) {
+        if let provider = providers.first(where: canLoadImageDragPayload) {
+            loadImageDragPayload(from: provider) { payload in
+                guard let payload else { return }
+                placeImage(payload, destinationIndex)
+            }
+
             return true
         }
 
-        if let provider = providers.first(where: { $0.canLoadObject(ofClass: NSString.self) }) {
-            provider.loadObject(ofClass: NSString.self) { object, _ in
-                guard
-                    let item = object as? NSString,
-                    let payload = ImageDragPayload(stringValue: item as String)
-                else { return }
-
-                DispatchQueue.main.async {
-                    placeImage(payload, destinationIndex)
-                }
-            }
-
+        if loadDroppedFileURLs(from: providers, completion: { urls in
+            importDroppedImages(urls, destinationIndex)
+        }) {
             return true
         }
 
@@ -512,16 +530,40 @@ private struct PreviewGridSlot: View {
     }
 }
 
-private struct ExternalImageDropDelegate: DropDelegate {
+private nonisolated func canLoadImageDragPayload(_ provider: NSItemProvider) -> Bool {
+    provider.hasItemConformingToTypeIdentifier(UTType.simpleLayoutImageDrag.identifier)
+}
+
+private func loadImageDragPayload(
+    from provider: NSItemProvider,
+    completion: @escaping @MainActor (ImageDragPayload?) -> Void
+) {
+    provider.loadDataRepresentation(forTypeIdentifier: UTType.simpleLayoutImageDrag.identifier) { data, _ in
+        let payload = data
+            .flatMap { String(data: $0, encoding: .utf8) }
+            .flatMap(ImageDragPayload.init(stringValue:))
+
+        DispatchQueue.main.async {
+            completion(payload)
+        }
+    }
+}
+
+private struct PageDropDelegate: DropDelegate {
     @Binding var isTargeted: Bool
     let perform: ([NSItemProvider], CGPoint) -> Bool
 
     func validateDrop(info: DropInfo) -> Bool {
-        info.hasItemsConforming(to: externalImageDropTypes)
+        info.hasItemsConforming(to: pageDropTypes)
     }
 
     func dropEntered(info: DropInfo) {
         isTargeted = true
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        isTargeted = true
+        return DropProposal(operation: .copy)
     }
 
     func dropExited(info: DropInfo) {
@@ -530,7 +572,7 @@ private struct ExternalImageDropDelegate: DropDelegate {
 
     func performDrop(info: DropInfo) -> Bool {
         isTargeted = false
-        let providers = info.itemProviders(for: externalImageDropTypes)
+        let providers = info.itemProviders(for: pageDropTypes)
         return perform(providers, info.location)
     }
 }

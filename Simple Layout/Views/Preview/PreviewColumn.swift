@@ -204,6 +204,7 @@ struct PreviewColumn: View {
             pageNumberPlacement: pageNumberPlacement,
             header: header,
             note: note,
+            arrangementMode: arrangementMode,
             placeImage: placeImage,
             importDroppedImages: importDroppedImages,
             removeImage: removeImage,

@@ -69,7 +69,7 @@ struct ImageRow: View {
         .contentShape(Rectangle())
         .onDrag {
             let payload = ImageDragPayload(operation: .copy, imageID: item.image.id)
-            return NSItemProvider(object: payload.stringValue as NSString)
+            return payload.itemProvider
         }
     }
 }

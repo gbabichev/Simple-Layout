@@ -7,6 +7,11 @@
 
 import Foundation
 import SwiftUI
+import UniformTypeIdentifiers
+
+extension UTType {
+    nonisolated static let simpleLayoutImageDrag = UTType(importedAs: "com.georgebabichev.simple-layout.image-drag")
+}
 
 struct AppAlert: Identifiable {
     let id = UUID()
@@ -266,6 +271,20 @@ nonisolated struct ImageDragPayload: Sendable {
 
         self.operation = operation
         self.imageID = imageID
+    }
+
+    var itemProvider: NSItemProvider {
+        let provider = NSItemProvider()
+        let data = Data(stringValue.utf8)
+        provider.registerDataRepresentation(
+            forTypeIdentifier: UTType.simpleLayoutImageDrag.identifier,
+            visibility: .ownProcess
+        ) { completion in
+            completion(data, nil)
+            return nil
+        }
+
+        return provider
     }
 }
 
