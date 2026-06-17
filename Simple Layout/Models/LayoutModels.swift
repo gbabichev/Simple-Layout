@@ -146,7 +146,7 @@ struct ImageAccessIssue: Identifiable, Equatable {
     }
 }
 
-nonisolated enum NoteTemplatePreset: String, CaseIterable, Identifiable {
+nonisolated enum NoteTemplatePreset: String, CaseIterable, Codable, Identifiable {
     case step
     case number
     case image

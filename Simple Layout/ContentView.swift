@@ -18,6 +18,7 @@ struct ContentView: View {
     @State private var undoHistory: [LayoutHistoryEntry] = []
     @State private var redoHistory: [LayoutHistoryEntry] = []
     @State private var savedProjectFingerprint: Data?
+    @State private var savedProjectHasImages = false
     @State private var isPresentingUnsavedCloseAlert = false
     @State private var hostWindow: NSWindow?
     @State private var pendingProjectOpenRetryTask: Task<Void, Never>?
@@ -30,32 +31,32 @@ struct ContentView: View {
     @State private var imageLibrary: [ImageFile] = []
     @State private var minimumVisibleSlotCount = 0
     @State private var arrangementMode: ImageArrangementMode = .auto
-    @AppStorage("selectedGridPreset") private var selectedGrid: GridPreset = .twoByThree
-    @AppStorage("customGridColumns") private var customColumns = 2
-    @AppStorage("customGridRows") private var customRows = 2
-    @AppStorage("imageTilePadding") private var imageTilePadding = LayoutDefaults.imageTilePadding
-    @AppStorage("pageMargin") private var pageMargin = LayoutDefaults.pageMargin
-    @AppStorage("imageScaleMode") private var imageScaleMode: ImageScaleMode = .fit
-    @AppStorage("selectedPageSize") private var selectedPageSize: PageSizePreset = .letter
-    @AppStorage("pageOrientation") private var orientation: PageOrientation = .portrait
-    @AppStorage("customPageWidth") private var customPageWidth = 8.5
-    @AppStorage("customPageHeight") private var customPageHeight = 11.0
-    @AppStorage("showsPageNumbers") private var showsPageNumbers = false
-    @AppStorage("pageNumberPlacement") private var pageNumberPlacement: PageNumberPlacement = .bottomTrailing
-    @AppStorage("pdfCompressionPreset") private var pdfCompression: PDFCompressionPreset = .balanced
+    @State private var selectedGrid: GridPreset = .twoByThree
+    @State private var customColumns = 2
+    @State private var customRows = 2
+    @State private var imageTilePadding = LayoutDefaults.imageTilePadding
+    @State private var pageMargin = LayoutDefaults.pageMargin
+    @State private var imageScaleMode: ImageScaleMode = .fit
+    @State private var selectedPageSize: PageSizePreset = .letter
+    @State private var orientation: PageOrientation = .portrait
+    @State private var customPageWidth = 8.5
+    @State private var customPageHeight = 11.0
+    @State private var showsPageNumbers = false
+    @State private var pageNumberPlacement: PageNumberPlacement = .bottomTrailing
+    @State private var pdfCompression: PDFCompressionPreset = .balanced
     @State private var headerText = ""
-    @AppStorage("headerFontFamily") private var headerFontFamily: HeaderFontFamily = .system
-    @AppStorage("headerFontWeight") private var headerFontWeight: HeaderFontWeight = .semibold
-    @AppStorage("headerFontSize") private var headerFontSize = LayoutDefaults.headerFontSize
-    @AppStorage("headerAlignment") private var headerAlignment: HeaderAlignment = .center
-    @AppStorage("showsHeaderRule") private var showsHeaderRule = true
-    @AppStorage("noteFontFamily") private var noteFontFamily: HeaderFontFamily = .system
-    @AppStorage("noteFontWeight") private var noteFontWeight: HeaderFontWeight = .semibold
-    @AppStorage("noteFontSize") private var noteFontSize = LayoutDefaults.noteFontSize
-    @AppStorage("noteAlignment") private var noteAlignment: HeaderAlignment = .center
-    @AppStorage("notePlacement") private var notePlacement: NotePlacement = .top
-    @AppStorage("noteTemplatePreset") private var noteTemplatePreset: NoteTemplatePreset = .step
-    @AppStorage("customNoteTemplatePattern") private var customNoteTemplatePattern = "Step {n}"
+    @State private var headerFontFamily: HeaderFontFamily = .system
+    @State private var headerFontWeight: HeaderFontWeight = .semibold
+    @State private var headerFontSize = LayoutDefaults.headerFontSize
+    @State private var headerAlignment: HeaderAlignment = .center
+    @State private var showsHeaderRule = true
+    @State private var noteFontFamily: HeaderFontFamily = .system
+    @State private var noteFontWeight: HeaderFontWeight = .semibold
+    @State private var noteFontSize = LayoutDefaults.noteFontSize
+    @State private var noteAlignment: HeaderAlignment = .center
+    @State private var notePlacement: NotePlacement = .top
+    @State private var noteTemplatePreset: NoteTemplatePreset = .step
+    @State private var customNoteTemplatePattern = "Step {n}"
     @State private var alert: AppAlert?
     @State private var isExporting = false
     @State private var isPrinting = false
@@ -266,6 +267,8 @@ struct ContentView: View {
             noteFontSize: noteFontSize,
             noteAlignment: noteAlignment,
             notePlacement: notePlacement,
+            noteTemplatePreset: noteTemplatePreset,
+            customNoteTemplatePattern: customNoteTemplatePattern,
             imageLibrary: imageLibraryForDisplay.map { image in
                 LayoutProjectImageSlot(
                     url: image.url,
@@ -285,8 +288,13 @@ struct ContentView: View {
     }
 
     private var isDocumentDirty: Bool {
+        guard hasProjectImages || savedProjectHasImages else { return false }
         guard let savedProjectFingerprint, let currentProjectFingerprint else { return false }
         return savedProjectFingerprint != currentProjectFingerprint
+    }
+
+    private var hasProjectImages: Bool {
+        !imageLibraryForDisplay.isEmpty || !visibleImageSlots.compactMap(\.self).isEmpty
     }
 
     private var currentHistorySnapshot: LayoutHistorySnapshot {
@@ -1778,6 +1786,7 @@ struct ContentView: View {
 
     private func markProjectSaved(_ fingerprint: Data) {
         savedProjectFingerprint = fingerprint
+        savedProjectHasImages = hasProjectImages
     }
 
     private func updateProjectDisplayName(from url: URL) {
@@ -1812,6 +1821,8 @@ struct ContentView: View {
         noteFontSize = project.noteFontSize
         noteAlignment = project.noteAlignment
         notePlacement = project.notePlacement
+        noteTemplatePreset = project.noteTemplatePreset
+        customNoteTemplatePattern = project.customNoteTemplatePattern
         imageLibrary = project.imageLibrary.map { slot in
             slot.imageFile()
         }
