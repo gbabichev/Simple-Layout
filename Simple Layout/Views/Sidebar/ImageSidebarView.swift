@@ -17,6 +17,8 @@ struct ImageSidebarView: View {
     let rotateLibraryImage: (ImageFile.ID) -> Void
     let remove: (Int) -> Void
     let removeLibraryImage: (ImageFile.ID) -> Void
+    let canAutoArrange: Bool
+    let autoArrange: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -66,13 +68,25 @@ struct ImageSidebarView: View {
 
             Divider()
 
-            HStack {
-                Text(footerSummary)
-                    .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 12) {
+                Button {
+                    autoArrange()
+                } label: {
+                    Label("Auto Arrange", systemImage: "wand.and.stars")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .disabled(!canAutoArrange)
+                .help("Pack placed photos and add unused sidebar photos to the layout")
 
-                Spacer()
+                HStack {
+                    Text(footerSummary)
+                        .foregroundStyle(.secondary)
+
+                    Spacer()
+                }
             }
-            .padding(20)
+            .padding(16)
         }
     }
 

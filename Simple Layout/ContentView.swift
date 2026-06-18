@@ -369,7 +369,9 @@ struct ContentView: View {
                 rotate: rotateImage,
                 rotateLibraryImage: rotateLibraryImage,
                 remove: removeImage,
-                removeLibraryImage: removeLibraryImage
+                removeLibraryImage: removeLibraryImage,
+                canAutoArrange: !imageLibraryForDisplay.isEmpty,
+                autoArrange: autoArrangeSidebarImages
             )
             .navigationSplitViewColumnWidth(min: 300, ideal: 280)
             .toolbar {
@@ -1236,6 +1238,26 @@ struct ContentView: View {
                 trimTrailingEmptySlots()
             }
             previewPageIndex = activePreviewPageIndex
+        }
+    }
+
+    private func autoArrangeSidebarImages() {
+        let sidebarImages = imageLibraryForDisplay
+        guard !sidebarImages.isEmpty else { return }
+
+        performUndoableLayoutChange("Auto Arrange") {
+            var arrangedImages = visibleImageSlots.compactMap(\.self)
+            var arrangedKeys = Set(arrangedImages.map { imageLibraryKey(for: $0.url) })
+
+            for image in sidebarImages {
+                guard arrangedKeys.insert(imageLibraryKey(for: image.url)).inserted else { continue }
+                arrangedImages.append(image)
+            }
+
+            arrangementMode = .auto
+            imageSlots = arrangedImages.map { Optional.some($0) }
+            minimumVisibleSlotCount = 0
+            previewPageIndex = min(activePreviewPageIndex, max(pageCount - 1, 0))
         }
     }
 
