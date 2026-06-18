@@ -18,7 +18,7 @@ struct ContentView: View {
     @State private var undoHistory: [LayoutHistoryEntry] = []
     @State private var redoHistory: [LayoutHistoryEntry] = []
     @State private var savedProjectFingerprint: Data?
-    @State private var savedProjectHasImages = false
+    @State private var savedProjectHasMeaningfulContent = false
     @State private var isPresentingUnsavedCloseAlert = false
     @State private var hostWindow: NSWindow?
     @State private var pendingProjectOpenRetryTask: Task<Void, Never>?
@@ -288,13 +288,17 @@ struct ContentView: View {
     }
 
     private var isDocumentDirty: Bool {
-        guard hasProjectImages || savedProjectHasImages else { return false }
+        guard hasMeaningfulProjectContent || savedProjectHasMeaningfulContent else { return false }
         guard let savedProjectFingerprint, let currentProjectFingerprint else { return false }
         return savedProjectFingerprint != currentProjectFingerprint
     }
 
     private var hasProjectImages: Bool {
         !imageLibraryForDisplay.isEmpty || !visibleImageSlots.compactMap(\.self).isEmpty
+    }
+
+    private var hasMeaningfulProjectContent: Bool {
+        hasProjectImages || headerSettings.hasText || showsPageNumbers
     }
 
     private var currentHistorySnapshot: LayoutHistorySnapshot {
@@ -1786,7 +1790,7 @@ struct ContentView: View {
 
     private func markProjectSaved(_ fingerprint: Data) {
         savedProjectFingerprint = fingerprint
-        savedProjectHasImages = hasProjectImages
+        savedProjectHasMeaningfulContent = hasMeaningfulProjectContent
     }
 
     private func updateProjectDisplayName(from url: URL) {
