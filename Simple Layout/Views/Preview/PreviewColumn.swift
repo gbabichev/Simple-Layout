@@ -205,6 +205,7 @@ struct PreviewColumn: View {
             header: header,
             note: note,
             arrangementMode: arrangementMode,
+            showsImageFilenames: true,
             placeImage: placeImage,
             importDroppedImages: importDroppedImages,
             removeImage: removeImage,

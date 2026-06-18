@@ -29,6 +29,7 @@ struct LayoutPreview: View {
     let note: NoteSettings
     var arrangementMode: ImageArrangementMode = .auto
     var showsImageNotes = true
+    var showsImageFilenames = false
     let placeImage: (ImageDragPayload, Int) -> Void
     let importDroppedImages: ([URL], Int?) -> Void
     let removeImage: (Int) -> Void
@@ -60,6 +61,10 @@ struct LayoutPreview: View {
 
     private var notePreviewFontSize: CGFloat {
         max(note.clampedFontSize * previewScale, 6)
+    }
+
+    private var filenamePreviewFontSize: CGFloat {
+        max(8 * previewScale, 6)
     }
 
     private var previewCellSpacing: CGFloat {
@@ -137,6 +142,8 @@ struct LayoutPreview: View {
                             note: note,
                             noteFontSize: notePreviewFontSize,
                             showsImageNotes: showsImageNotes,
+                            showsFilename: showsImageFilenames,
+                            filenameFontSize: filenamePreviewFontSize,
                             usesCellDropTarget: arrangementMode == .free,
                             placeImage: placeImage,
                             importDroppedImages: importDroppedImages,
@@ -335,6 +342,8 @@ private struct PreviewGridSlot: View {
     let note: NoteSettings
     let noteFontSize: CGFloat
     let showsImageNotes: Bool
+    let showsFilename: Bool
+    let filenameFontSize: CGFloat
     let usesCellDropTarget: Bool
     let placeImage: (ImageDragPayload, Int) -> Void
     let importDroppedImages: ([URL], Int?) -> Void
@@ -359,27 +368,23 @@ private struct PreviewGridSlot: View {
     }
 
     private var slotContent: some View {
-        ZStack {
-            if let image {
-                PreviewImageCell(
-                    image: image,
-                    imageScaleMode: imageScaleMode,
-                    note: note,
-                    noteFontSize: noteFontSize,
-                    showsImageNotes: showsImageNotes
-                )
-                    .onDrag {
-                        let payload = ImageDragPayload(operation: .move, imageID: image.id)
-                        return payload.itemProvider
-                    }
-            } else {
-                RoundedRectangle(cornerRadius: 4)
-                    .fill(Color.white)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 4)
-                            .stroke(Color.black.opacity(0.08))
+        GeometryReader { proxy in
+            let showsFilenameLabel = shouldShowFilename(in: proxy.size)
+
+            VStack(spacing: showsFilenameLabel ? 3 : 0) {
+                imageTile
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                if showsFilenameLabel, let image {
+                    Text(filename(for: image))
+                        .font(.system(size: filenameFontSize, weight: .regular))
+                        .foregroundStyle(Color(red: 0.45, green: 0.45, blue: 0.45))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .frame(maxWidth: .infinity)
                 }
             }
+            .frame(width: proxy.size.width, height: proxy.size.height)
         }
         .contentShape(Rectangle())
         .overlay(alignment: .top) {
@@ -415,6 +420,38 @@ private struct PreviewGridSlot: View {
                 imageActionItems
             }
         }
+    }
+
+    @ViewBuilder
+    private var imageTile: some View {
+        if let image {
+            PreviewImageCell(
+                image: image,
+                imageScaleMode: imageScaleMode,
+                note: note,
+                noteFontSize: noteFontSize,
+                showsImageNotes: showsImageNotes
+            )
+                .onDrag {
+                    let payload = ImageDragPayload(operation: .move, imageID: image.id)
+                    return payload.itemProvider
+                }
+        } else {
+            RoundedRectangle(cornerRadius: 4)
+                .fill(Color.white)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 4)
+                        .stroke(Color.black.opacity(0.08))
+                }
+        }
+    }
+
+    private func shouldShowFilename(in size: CGSize) -> Bool {
+        showsFilename && image != nil && size.width >= 58 && size.height >= 52
+    }
+
+    private func filename(for image: ImageFile) -> String {
+        image.url.deletingPathExtension().lastPathComponent
     }
 
     private var expandedHoverControls: some View {
