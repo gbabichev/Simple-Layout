@@ -183,6 +183,7 @@ struct LayoutPreview: View {
             delegate: PageDropDelegate(isTargeted: $isExternalDropTargeted) { providers, location in
                 if let provider = providers.first(where: canLoadImageDragPayload) {
                     loadImageDragPayload(from: provider) { payload in
+                        isExternalDropTargeted = false
                         guard let payload else { return }
                         placeImage(payload, destinationIndex(forDropAt: location) ?? pageStartIndex)
                     }
@@ -191,6 +192,7 @@ struct LayoutPreview: View {
                 }
 
                 return loadDroppedFileURLs(from: providers) { urls in
+                    isExternalDropTargeted = false
                     let destination = arrangementMode == .auto ? nil : destinationIndex(forDropAt: location)
                     importDroppedImages(urls, destination)
                 }
@@ -599,7 +601,6 @@ private struct PageDropDelegate: DropDelegate {
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
-        isTargeted = true
         return DropProposal(operation: .copy)
     }
 
@@ -610,7 +611,14 @@ private struct PageDropDelegate: DropDelegate {
     func performDrop(info: DropInfo) -> Bool {
         isTargeted = false
         let providers = info.itemProviders(for: pageDropTypes)
-        return perform(providers, info.location)
+        let didPerformDrop = perform(providers, info.location)
+        DispatchQueue.main.async {
+            isTargeted = false
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            isTargeted = false
+        }
+        return didPerformDrop
     }
 }
 

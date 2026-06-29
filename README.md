@@ -11,7 +11,7 @@
 </div>
 
 <p align="center">
-    <a href="Documentation/App1.png"><img src="Documentation/mac-light1.jpg" width="40%"></a>
+    <a href="docs/screenshot.png"><img src="docs/screenshot.png" width="40%"></a>
 </p>
 
 
