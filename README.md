@@ -59,29 +59,17 @@ No complicated setup. No extra accounts. Just a focused tool for making image la
 
 ## 🖥️ Install & Minimum Requirements
 
-- macOS 26.0 or later
+- macOS 15.0 or later
 - Apple Silicon & Intel
-- A little free disk space for projects and exported PDFs
-
 
 ### ⚙️ Installation
 
-Download link coming soon.
-
+Check Releases on GitHub
 
 ## 📝 Changelog
 
 ### 1.0.0
 - Initial release.
-- Add images and arrange them into PDF pages.
-- Choose grid presets or make a custom grid.
-- Drag images around the page or let Simple Layout arrange them automatically.
-- Add headers, image notes, note templates, margins, padding, and page numbers.
-- Adjust image fit, fill, and crop.
-- Add, remove, reorder, and preview pages.
-- Save and open Simple Layout project files.
-- Preview with Quick Look, export to PDF, or print.
-
 
 ## 📄 License
 

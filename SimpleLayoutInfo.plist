@@ -41,11 +41,11 @@
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>NSHumanReadableCopyright</key>
 	<string></string>
-		<key>UTExportedTypeDeclarations</key>
-		<array>
-			<dict>
-				<key>UTTypeConformsTo</key>
-				<array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
 				<string>public.json</string>
 			</array>
 			<key>UTTypeDescription</key>
@@ -60,21 +60,23 @@
 				</array>
 				<key>public.mime-type</key>
 				<string>application/vnd.georgebabichev.simple-layout-project+json</string>
-				</dict>
 			</dict>
-		</array>
-		<key>UTImportedTypeDeclarations</key>
-		<array>
-			<dict>
-				<key>UTTypeConformsTo</key>
-				<array>
-					<string>public.data</string>
-				</array>
-				<key>UTTypeDescription</key>
-				<string>Simple Layout Image Drag Payload</string>
-				<key>UTTypeIdentifier</key>
-				<string>com.georgebabichev.simple-layout.image-drag</string>
-			</dict>
-		</array>
-	</dict>
+		</dict>
+	</array>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Simple Layout Image Drag Payload</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.georgebabichev.simple-layout.image-drag</string>
+		</dict>
+	</array>
+	<key>UpdateCheckReleasesURL</key>
+	<string>https://github.com/gbabichev/Simple-Layout/releases</string>
+</dict>
 </plist>
