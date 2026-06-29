@@ -1,7 +1,7 @@
 <div align="center">
 
 <picture>
-  <img src="Simple%20Layout/Assets/SimpleLayout.icon/Assets/layout.png" alt="Simple Layout App Icon" width="100">
+  <img src="docs/icon.png" alt="Simple Layout App Icon" width="100">
 </picture>
 <br/><br/>
 

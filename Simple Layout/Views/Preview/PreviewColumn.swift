@@ -23,6 +23,7 @@ struct PreviewColumn: View {
     let pageNumberPlacement: PageNumberPlacement
     let header: HeaderSettings
     let note: NoteSettings
+    let showsImageFilenames: Bool
     let imageCount: Int
     let pageStartIndex: Int
     let placeImage: (ImageDragPayload, Int) -> Void
@@ -205,7 +206,7 @@ struct PreviewColumn: View {
             header: header,
             note: note,
             arrangementMode: arrangementMode,
-            showsImageFilenames: true,
+            showsImageFilenames: showsImageFilenames,
             placeImage: placeImage,
             importDroppedImages: importDroppedImages,
             removeImage: removeImage,

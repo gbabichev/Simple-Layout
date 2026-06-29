@@ -70,6 +70,7 @@ struct ContentView: View {
     @State private var isPresentingProjectImporter = false
     @State private var isGeneratingPreview = false
     @AppStorage("isInspectorPresented") private var isInspectorPresented = true
+    @AppStorage("showsImageFilenamesInPreview") private var showsImageFilenamesInPreview = true
     @State private var previewPageIndex = 0
     @State private var noteEditor: ImageNoteEditorState?
     @State private var cropEditor: ImageCropEditorState?
@@ -625,6 +626,7 @@ struct ContentView: View {
             pageNumberPlacement: pageNumberPlacement,
             header: headerSettings,
             note: noteSettings,
+            showsImageFilenames: showsImageFilenamesInPreview,
             imageCount: placedImageCount,
             pageStartIndex: activePreviewPageStartIndex,
             placeImage: placeImage,
@@ -659,6 +661,7 @@ struct ContentView: View {
             imageTilePadding: $imageTilePadding,
             pageMargin: $pageMargin,
             imageScaleMode: $imageScaleMode,
+            showsImageFilenamesInPreview: $showsImageFilenamesInPreview,
             selectedPageSize: $selectedPageSize,
             customPageWidth: $customPageWidth,
             customPageHeight: $customPageHeight,

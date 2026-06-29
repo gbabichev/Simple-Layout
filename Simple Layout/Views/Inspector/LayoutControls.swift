@@ -14,6 +14,7 @@ struct LayoutControls: View {
     @Binding var imageTilePadding: Double
     @Binding var pageMargin: Double
     @Binding var imageScaleMode: ImageScaleMode
+    @Binding var showsImageFilenamesInPreview: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -51,6 +52,11 @@ struct LayoutControls: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+            }
+
+            SettingsRow("Preview Names", subtitle: "Show filenames under image tiles in the editor.") {
+                Toggle("", isOn: $showsImageFilenamesInPreview)
+                    .toggleStyle(.switch)
             }
 
             Divider()
